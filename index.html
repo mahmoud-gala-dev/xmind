@@ -2765,6 +2765,18 @@ function addArrow(x1, y1, x2, y2) {
   return el;
 }
 
+function fitTemplateView() {
+  if (!S.elements.length) { resetZoom(); return; }
+  const b = boundsOf(S.elements);
+  if (VW >= 760 || b.w <= 0) { fitToScreen(); return; }
+  const z = clamp((VW - 40) / b.w, 0.4, 0.85);
+  S.camera.zoom = z;
+  S.camera.x = VW / 2 - (b.x + b.w / 2) * z;
+  S.camera.y = 120 - b.y * z;
+  requestRender();
+  updateZoomLabel();
+}
+
 function buildTemplate(id) {
   History.push();
   S.elements = [];
@@ -2848,7 +2860,7 @@ function buildTemplate(id) {
   }
 
   S.selection = [];
-  fitToScreen();
+  fitTemplateView();
   closePalette();
   hideStart();
   setTool('select');
