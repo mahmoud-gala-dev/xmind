@@ -181,6 +181,59 @@ label.muted{font-size:12px; color:var(--ink-soft)}
 .small{font-size:11px; margin-top:12px}
 .swatch-row{display:flex; gap:6px; align-items:center; flex-wrap:wrap}
 
+/* ---------- extras: free text / table size / zoom / import ---------- */
+.stepper{display:flex; align-items:center; gap:6px; direction:ltr; justify-content:flex-start}
+.stepper button{
+  width:30px; height:30px; flex:0 0 auto; border:1px solid var(--line-strong); background:#fff; border-radius:9px;
+  font-family:var(--ui); font-size:12px; font-weight:700; color:var(--ink); cursor:pointer; padding:0;
+}
+.stepper button:hover{background:var(--accent-soft); border-color:var(--accent); color:var(--accent)}
+.stepper input[type=number]{width:72px; text-align:center; padding:6px 4px}
+.stepper .unit{font-size:11px; color:var(--ink-soft)}
+.hintline{font-size:11.5px; color:var(--ink-soft); line-height:1.8; margin:0 0 10px}
+.zoom-pop{
+  position:absolute; bottom:58px; inset-inline-start:16px; z-index:22; background:var(--card);
+  border:1px solid var(--line); border-radius:14px; box-shadow:var(--shadow); padding:8px;
+  display:grid; grid-template-columns:repeat(3,1fr); gap:6px; direction:ltr;
+}
+.zoom-pop[hidden]{display:none}
+.zoom-pop button{
+  border:1px solid var(--line-strong); background:#fff; border-radius:9px; padding:6px 8px; cursor:pointer;
+  font-family:var(--ui); font-size:12px; color:var(--ink);
+}
+.zoom-pop button:hover{background:var(--accent-soft); border-color:var(--accent)}
+.zoom-pop button.wide{grid-column:1/-1}
+.ta.code{direction:ltr; text-align:left; min-height:220px; font-size:11.5px; line-height:1.65; white-space:pre; overflow:auto}
+.ta.prompt{min-height:250px; direction:rtl; text-align:right; font-family:var(--ui); font-size:12.5px; line-height:1.85}
+.modal-card.wide2{width:880px}
+.steps{font-size:11.5px; color:var(--ink-soft); line-height:1.95; margin:6px 0 10px; padding-inline-start:18px}
+.steps b{color:var(--ink)}
+
+/* ---------- projects ---------- */
+.proj-btn{
+  display:flex; align-items:center; gap:6px; background:var(--card); border:1px solid var(--line);
+  border-radius:13px; padding:7px 11px; box-shadow:var(--shadow-sm); font-family:var(--ui); font-size:12.5px;
+  font-weight:600; color:var(--ink); cursor:pointer; max-width:210px;
+}
+.proj-btn:hover{border-color:var(--line-strong)}
+.proj-btn span:last-child{overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:160px}
+.proj-dot{color:var(--ink-soft); font-size:13px}
+.proj-list{display:flex; flex-direction:column; gap:8px; max-height:46vh; overflow:auto; padding:2px}
+.proj-row{
+  display:grid; grid-template-columns:22px 1fr auto; grid-template-areas:"ico name meta" "acts acts acts";
+  gap:6px 10px; align-items:center; border:1px solid var(--line); border-radius:13px; padding:10px; background:#fff;
+}
+.proj-row.active{border-color:var(--accent); box-shadow:0 0 0 2px rgba(47,111,235,.14); background:#fbfdff}
+.proj-ico{grid-area:ico; color:var(--ink-soft)}
+.proj-name{
+  grid-area:name; font-family:var(--ui); font-size:13.5px; font-weight:700; color:var(--ink);
+  border:1px solid transparent; border-radius:8px; padding:5px 7px; background:transparent; width:100%;
+}
+.proj-name:hover{border-color:var(--line-strong); background:#fff}
+.proj-name:focus{outline:none; border-color:var(--accent); background:#fff}
+.proj-meta{grid-area:meta; font-size:11px; color:var(--ink-soft); white-space:nowrap}
+.proj-acts{grid-area:acts; display:flex; gap:6px; flex-wrap:wrap}
+
 /* ---------- start screen ---------- */
 .start{
   position:fixed; inset:0; z-index:80; display:flex; align-items:flex-start; justify-content:center;
@@ -280,6 +333,9 @@ label.muted{font-size:12px; color:var(--ink-soft)}
   .tool-btn svg{width:18px; height:18px}
   .icon-btn{width:30px; height:30px}
   .panel{inset-inline:10px; width:auto; top:auto; bottom:62px; max-height:42vh}
+  .proj-btn{max-width:38px; padding:6px 9px; font-size:11px; gap:0; justify-content:center}
+  .proj-btn span:last-child{display:none}
+  .proj-row{grid-template-columns:18px 1fr; grid-template-areas:"ico name" "meta meta" "acts acts"}
   .hint{display:none}
   .modal-card.wide{width:100%}
   .icon-grid{grid-template-columns:repeat(auto-fill,minmax(38px,1fr))}
@@ -298,6 +354,7 @@ label.muted{font-size:12px; color:var(--ink-soft)}
 <div class="hud">
   <div class="topbar">
     <div class="brand"><span class="brand-mark">✎</span><span class="brand-name">XMind</span></div>
+    <button class="proj-btn" id="projBtn" title="المشاريع / Projects"><span class="proj-dot">▦</span><span id="projName">لوحتي</span></button>
     <div class="tools" id="tools"></div>
     <div class="top-actions">
       <button class="icon-btn" id="startBtn" title="شاشة البداية / Start screen"></button>
@@ -311,10 +368,21 @@ label.muted{font-size:12px; color:var(--ink-soft)}
   <aside class="panel" id="props"></aside>
 
   <div class="zoombar">
-    <button class="icon-btn sm" id="zoomOut" title="تصغير / Zoom out">−</button>
-    <button class="zoom-val" id="zoomVal" title="إعادة الضبط / Reset zoom">100%</button>
-    <button class="icon-btn sm" id="zoomIn" title="تكبير / Zoom in">+</button>
+    <button class="icon-btn sm" id="zoomOut" title="تصغير / Zoom out (Ctrl -)">−</button>
+    <button class="zoom-val" id="zoomVal" title="مستويات التكبير / Zoom levels">100%</button>
+    <button class="icon-btn sm" id="zoomIn" title="تكبير / Zoom in (Ctrl +)">+</button>
     <button class="icon-btn sm" id="fitBtn" title="ملاءمة الشاشة / Fit to screen"></button>
+  </div>
+  <div class="zoom-pop" id="zoomPop" hidden>
+    <button data-zoom="0.25">25%</button>
+    <button data-zoom="0.5">50%</button>
+    <button data-zoom="0.75">75%</button>
+    <button data-zoom="1">100%</button>
+    <button data-zoom="1.5">150%</button>
+    <button data-zoom="2">200%</button>
+    <button data-zoom="4">400%</button>
+    <button data-zoom="reset">إعادة ضبط</button>
+    <button data-zoom="fit">ملاءمة الشاشة</button>
   </div>
 
   <div class="hint" id="hint">Tab لإضافة شكل · دبل كليك للكتابة · مسافة + سحب للتحريك</div>
@@ -341,6 +409,10 @@ label.muted{font-size:12px; color:var(--ink-soft)}
       <button class="start-tile" data-start="open">
         <span class="ico" data-ico="folder"></span>
         <span class="tx"><b>افتح ملف لوحة</b><span class="en">Open a board file</span><span class="ds">افتح ملف JSON محفوظ عندك.</span></span>
+      </button>
+      <button class="start-tile" data-start="prompt">
+        <span class="ico" data-ico="book-open"></span>
+        <span class="tx"><b>اشرح مشروع برمجي</b><span class="en">Analyze a project</span><span class="ds">برومبت جاهز يفحص أي مشروع ويجيب شرح عربي تستورده خريطة.</span></span>
       </button>
       <button class="start-tile" data-start="resume" id="startResume" hidden>
         <span class="ico" data-ico="file-text"></span>
@@ -406,11 +478,22 @@ label.muted{font-size:12px; color:var(--ink-soft)}
       <button class="btn ghost sm" id="bgImageBtn">صورة خلفية / Background image</button>
     </div>
 
+    <h3 class="sec">المشاريع / Projects</h3>
+    <div class="row wrap">
+      <button class="btn ghost" id="menuProjects">قائمة المشاريع / Projects list</button>
+    </div>
     <h3 class="sec">الحفظ والتصدير / Save &amp; export</h3>
     <div class="row wrap">
-      <button class="btn ghost" id="exportPng">تصدير PNG / Export PNG</button>
+      <button class="btn ghost" id="exportPng">تصدير صورة كاملة PNG / Full board PNG</button>
       <button class="btn ghost" id="exportJson">حفظ JSON / Save JSON</button>
-      <button class="btn ghost" id="importJson">فتح JSON / Open JSON</button>
+    </div>
+    <div class="row wrap">
+      <button class="btn ghost" id="importJson">استيراد JSON من ملف / Import JSON file</button>
+      <button class="btn ghost" id="pasteJsonBtn">استيراد JSON باللصق / Paste JSON</button>
+    </div>
+    <h3 class="sec">فحص مشروع برمجي / Analyze a project</h3>
+    <div class="row wrap">
+      <button class="btn ghost" id="promptBtn">برومبت فحص المشروع + استيراد الشرح / Project prompt</button>
     </div>
     <div class="row wrap">
       <button class="btn ghost" id="menuStart">شاشة البداية / Start screen</button>
@@ -421,6 +504,55 @@ label.muted{font-size:12px; color:var(--ink-soft)}
     <h3 class="sec">اختصارات / Shortcuts</h3>
     <div class="keys" id="keysList"></div>
     <p class="muted small">كل شيء يُحفظ تلقائياً على جهازك. / Everything autosaves in this browser.</p>
+  </div>
+</div>
+
+
+<div class="modal" id="projectsModal" hidden>
+  <div class="modal-card wide">
+    <div class="modal-head"><h2>المشاريع <span>Projects</span></h2><button class="icon-btn" data-close></button></div>
+    <p class="hintline">كل مشروع لوحة مستقلة محفوظة على جهازك. غيّر الاسم من نفس الخانة، واضغط «فتح» للتبديل. الحفظ تلقائي، و«تصدير» بياخد نسخة JSON من المشروع لوحده.</p>
+    <div class="proj-list" id="projList"></div>
+    <div class="modal-foot">
+      <button class="btn" id="projNew">+ مشروع جديد</button>
+      <button class="btn ghost" id="projImport">استيراد مشروع من ملف</button>
+      <button class="btn ghost" id="projSaveNow">حفظ الآن</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal" id="jsonModal" hidden>
+  <div class="modal-card wide">
+    <div class="modal-head"><h2>استيراد JSON <span>Import JSON</span></h2><button class="icon-btn" data-close></button></div>
+    <p class="hintline">الصق هنا: ملف لوحة محفوظ، أو نتيجة برومبت فحص المشروع (xmind-explainer/v1)، أو مصفوفة عناصر. لو الصيغة شرح مشروع، البرنامج بيبني لوحدة خريطة ذهنية + أقسام شرح + جداول.</p>
+    <textarea id="jsonInput" class="ta code" placeholder='{ "elements": [ … ] }   أو   { "format": "xmind-explainer/v1", "project": "…", "tree": { … } }'></textarea>
+    <div class="row wrap" style="margin-top:10px">
+      <span class="muted">الطريقة / Mode</span>
+      <button class="chip sel" data-mode="replace">استبدال اللوحة / Replace</button>
+      <button class="chip" data-mode="merge">إضافة للوحة / Merge</button>
+    </div>
+    <div class="modal-foot">
+      <button class="btn" id="jsonImportGo">استيراد / Import</button>
+      <button class="btn ghost" id="jsonFileBtn">من ملف / From file</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal" id="promptModal" hidden>
+  <div class="modal-card wide2">
+    <div class="modal-head"><h2>برومبت فحص مشروع برمجي <span>Project-analysis prompt</span></h2><button class="icon-btn" data-close></button></div>
+    <p class="hintline">البرومبت ده يخلي أي مساعد ذكاء اصطناعي يفحص المشروع كله ويرجع شرح كامل بالعربي بصيغة JSON. خد الـ JSON الناتج والصقه في «استيراد JSON باللصق»، والبرنامج يحوّله خريطة ذهنية وشرح على اللوحة.</p>
+    <ol class="steps">
+      <li>افتح مشروعك في <b>Cursor</b> أو <b>Claude</b> أو <b>ChatGPT</b> (أو أي مساعد بيقرا الملفات).</li>
+      <li>انسخ البرومبت ده والصقه، وخلي المساعد يقرا ملفات المشروع.</li>
+      <li>خد رد المساعد (JSON بس) → اضغط <b>استيراد النتيجة</b> والصقه.</li>
+    </ol>
+    <textarea id="promptText" class="ta prompt" readonly></textarea>
+    <div class="modal-foot">
+      <button class="btn" id="copyPrompt">نسخ البرومبت / Copy</button>
+      <button class="btn ghost" id="downloadPrompt">تحميل .txt / Download</button>
+      <button class="btn ghost" id="promptToImport">استيراد النتيجة / Import result</button>
+    </div>
   </div>
 </div>
 
@@ -1503,6 +1635,7 @@ canvas.addEventListener('pointerdown', (e) => {
   }
 
   if (S.tool === 'text') {
+    e.preventDefault();
     createTextAt(w, '');
     return;
   }
@@ -1799,6 +1932,7 @@ function startTextEdit(el, opts = {}) {
   requestRender();
   ta.focus();
   if (opts.selectAll) ta.select();
+  requestAnimationFrame(() => { if (editing && editing.ta === ta) ta.focus(); });
   ta.addEventListener('input', () => { autoGrow(ta); requestRender(); });
   ta.addEventListener('keydown', (ev) => {
     ev.stopPropagation();
@@ -1867,6 +2001,10 @@ function commitEdit(cancel) {
       S.elements = S.elements.filter((x) => x.id !== el.id);
       S.selection = S.selection.filter((id) => id !== el.id);
     } else {
+      if (isNew && isArabic(val)) {
+        const latinOnly = ['Caveat', 'Patrick Hand', 'Architects Daughter', 'Gloria Hallelujah'];
+        if (latinOnly.indexOf(el.fontFamily) >= 0) el.fontFamily = 'Aref Ruqaa';
+      }
       bump(el);
       layoutText(el);
       if (el.attachedTo) syncAttached(el);
@@ -2005,6 +2143,9 @@ window.addEventListener('keydown', (e) => {
     afterChange(true);
     return;
   }
+  if (mod && (e.key === '=' || e.key === '+')) { e.preventDefault(); setZoom(S.camera.zoom * 1.2); return; }
+  if (mod && e.key === '-') { e.preventDefault(); setZoom(S.camera.zoom / 1.2); return; }
+  if (mod && e.key === '0') { e.preventDefault(); resetZoom(); return; }
   if (mod) return;
   const k = e.key.toLowerCase();
   const map = { v: 'select', h: 'hand', p: 'pen', e: 'eraser', r: 'rect', o: 'ellipse', d: 'diamond', a: 'arrow', l: 'line', t: 'text', c: 'checklist', i: 'icon', b: 'table' };
@@ -2060,7 +2201,7 @@ const TOOLS = [
   { id: 'arrow', icon: 'arrow-up-right', ar: 'سهم', en: 'Arrow', key: 'A' },
   { id: 'line', icon: 'minus', ar: 'خط', en: 'Line', key: 'L' },
   { sep: true },
-  { id: 'text', icon: 'type', ar: 'كتابة', en: 'Text', key: 'T' },
+  { id: 'text', icon: 'type', ar: 'كتابة حرة', en: 'Free text', key: 'T' },
   { id: 'table', icon: 'grid-2x2', ar: 'جدول', en: 'Table', key: 'B' },
   { id: 'checklist', icon: 'list-checks', ar: 'قائمة', en: 'Checklist', key: 'C' },
   { id: 'icon', icon: 'sparkles', ar: 'أيقونات', en: 'Icons', key: 'I' }
@@ -2128,11 +2269,18 @@ function defaultsPanel() {
   <input type="range" min="1" max="8" step="0.5" value="${S.strokeWidth}" data-k="strokeWidth">
   <h3>خشونة الرسم / Roughness</h3>
   <input type="range" min="0" max="2.6" step="0.1" value="${S.roughness}" data-k="roughness">
+  <h3>لون الكتابة / Text color</h3>${swatchRow(TEXT_COLORS, S.ink, 'ink')}
   <h3>الخط / Font</h3>
   <select data-k="fontFamily">${FONTS.map((f) => `<option value="${f.id}" ${f.id === S.fontFamily ? 'selected' : ''}>${f.ar}</option>`).join('')}</select>
-  <h3>حجم الخط / Size</h3>
-  <input type="range" min="12" max="96" step="1" value="${S.fontSize}" data-k="fontSize">
-  <p class="mini" style="margin-top:14px;line-height:1.7">دبل كليك على اللوحة يكتب نص جديد.<br>Double-click the board to write.</p>`;
+  <h3>حجم الخط / Font size <b class="mini" id="fsVal">${S.fontSize}px</b></h3>
+  <div class="stepper">
+    <button data-act="fsDown" title="أصغر / Smaller">A−</button>
+    <input type="number" min="8" max="240" step="1" value="${S.fontSize}" data-k="fontSize" aria-label="حجم الخط">
+    <button data-act="fsUp" title="أكبر / Bigger">A+</button>
+    <span class="unit">px</span>
+  </div>
+  <input type="range" min="8" max="200" step="1" value="${S.fontSize}" data-k="fontSize" style="margin-top:8px">
+  <p class="mini" style="margin-top:14px;line-height:1.7">دبل كليك على اللوحة يكتب نص حر، أو اضغط <b>T</b> واكتب في أي مكان.<br>Double-click the board for free text, or press T.</p>`;
 }
 function selectionPanel(sel) {
   const one = sel.length === 1 ? sel[0] : null;
@@ -2162,10 +2310,17 @@ function selectionPanel(sel) {
   <input type="range" min="0" max="2.6" step="0.1" value="${one ? one.roughness : S.roughness}" data-k="roughness">
   <h3>الشفافية / Opacity</h3>
   <input type="range" min="0.15" max="1" step="0.05" value="${one ? (one.opacity == null ? 1 : one.opacity) : 1}" data-k="opacity">
-  ${isText ? `<h3>الخط / Font</h3>
+  ${isText ? `<h3>لون الكتابة / Text color</h3>${swatchRow(TEXT_COLORS, stroke, 'stroke')}
+  <h3>الخط / Font</h3>
   <select data-k="fontFamily">${FONTS.map((f) => `<option value="${f.id}" ${one && one.fontFamily === f.id ? 'selected' : ''}>${f.ar}</option>`).join('')}</select>
-  <h3>حجم الخط / Size</h3>
-  <input type="range" min="10" max="120" step="1" value="${one && one.fontSize ? one.fontSize : S.fontSize}" data-k="fontSize">
+  <h3>حجم الخط / Font size <b class="mini" id="fsVal">${(one && one.fontSize) || S.fontSize}px</b></h3>
+  <div class="stepper">
+    <button data-act="fsDown" title="أصغر / Smaller">A−</button>
+    <input type="number" min="8" max="240" step="1" value="${(one && one.fontSize) || S.fontSize}" data-k="fontSize" aria-label="حجم الخط">
+    <button data-act="fsUp" title="أكبر / Bigger">A+</button>
+    <span class="unit">px</span>
+  </div>
+  <input type="range" min="8" max="200" step="1" value="${(one && one.fontSize) || S.fontSize}" data-k="fontSize" style="margin-top:8px">
   <div class="seg" style="margin-top:6px">
     <button class="chip ${one && one.fontWeight === 700 ? 'sel' : ''}" data-k="fontWeight" data-v="700"><b>B</b></button>
     <button class="chip ${one && one.fontStyle === 'italic' ? 'sel' : ''}" data-k="fontStyle" data-v="italic"><i>I</i></button>
@@ -2173,7 +2328,22 @@ function selectionPanel(sel) {
     <button class="chip ${one && one.textAlign === 'center' ? 'sel' : ''}" data-k="textAlign" data-v="center">وسط</button>
     <button class="chip ${one && one.textAlign === 'left' ? 'sel' : ''}" data-k="textAlign" data-v="left">يسار</button>
   </div>` : ''}
-  ${one && one.type === 'table' ? `<h3>الجدول / Table</h3>
+  ${one && one.type === 'table' ? `<h3>حجم الجدول / Table size <b class="mini" id="tsVal">${one.tableScale || 100}%</b></h3>
+  <div class="stepper">
+    <button data-act="tblSmaller" title="تصغير الجدول / Smaller table">−</button>
+    <input type="number" min="40" max="250" step="5" value="${one.tableScale || 100}" data-k="tableScale" aria-label="حجم الجدول">
+    <button data-act="tblBigger" title="تكبير الجدول / Bigger table">+</button>
+    <span class="unit">%</span>
+  </div>
+  <input type="range" min="40" max="250" step="5" value="${one.tableScale || 100}" data-k="tableScale" style="margin-top:8px">
+  <h3>حجم كتابة الجدول / Table text <b class="mini" id="tfVal">${one.fontSize}px</b></h3>
+  <div class="stepper">
+    <button data-act="tfDown" title="خط أصغر / Smaller text">A−</button>
+    <input type="number" min="8" max="64" step="1" value="${one.fontSize}" data-k="fontSize" aria-label="حجم خط الجدول">
+    <button data-act="tfUp" title="خط أكبر / Bigger text">A+</button>
+    <span class="unit">px</span>
+  </div>
+  <h3>الصفوف والأعمدة / Rows &amp; columns</h3>
   <div class="row wrap">
     <button class="btn ghost sm" data-act="addRow">+ صف</button>
     <button class="btn ghost sm" data-act="delRow">− صف</button>
@@ -2197,6 +2367,7 @@ function selectionPanel(sel) {
 }
 
 function setPropOn(el, k, v) {
+  if (k === 'tableScale') { if (el.type === 'table') scaleTableTo(el, v); return; }
   if (k === 'fontSize') v = Number(v);
   if (k === 'strokeWidth' || k === 'roughness' || k === 'opacity') v = Number(v);
   if (k === 'fontWeight') v = Number(v);
@@ -2242,6 +2413,33 @@ function onPanelClick(e) {
     if (act === 'duplicate') return duplicateSelection();
     if (act === 'front') { History.push(); return bringToFront(); }
     if (act === 'back') { History.push(); return sendToBack(); }
+    if (act === 'fsUp' || act === 'fsDown') {
+      const targets = selectedEls().filter((e) => e.type === 'text' || e.type === 'table' || e.type === 'checklist');
+      if (!targets.length) return;
+      History.push();
+      targets.forEach((e) => {
+        const step = act === 'fsUp' ? 2 : -2;
+        setPropOn(e, 'fontSize', clamp(Math.round((e.fontSize || S.fontSize) + step), 8, 240));
+      });
+      afterChange(true);
+      return;
+    }
+    if (act === 'tblBigger' || act === 'tblSmaller') {
+      const tbl = selectedEls().filter((e) => e.type === 'table')[0];
+      if (!tbl) return;
+      History.push();
+      scaleTableTo(tbl, (tbl.tableScale || 100) + (act === 'tblBigger' ? 10 : -10));
+      afterChange(true);
+      return;
+    }
+    if (act === 'tfUp' || act === 'tfDown') {
+      const tbl = selectedEls().filter((e) => e.type === 'table')[0];
+      if (!tbl) return;
+      History.push();
+      setPropOn(tbl, 'fontSize', clamp(Math.round(tbl.fontSize + (act === 'tfUp' ? 1 : -1)), 8, 64));
+      afterChange(true);
+      return;
+    }
     const el = selectedEls()[0];
     if (!el) return;
     History.push();
@@ -2280,8 +2478,22 @@ function onPanelInput(e) {
     applyProp(t.dataset.k, t.value);
     const lbl = $('#swVal');
     if (lbl && t.dataset.k === 'strokeWidth') lbl.textContent = t.value;
+    if (t.dataset.k === 'fontSize') {
+      const fs = $('#fsVal'); if (fs) fs.textContent = t.value + 'px';
+      const tf = $('#tfVal'); if (tf) tf.textContent = t.value + 'px';
+    }
+    if (t.dataset.k === 'tableScale') {
+      const ts = $('#tsVal'); if (ts) ts.textContent = t.value + '%';
+    }
   } else if (t.dataset.k && (t.tagName === 'SELECT' || t.tagName === 'INPUT')) {
     applyProp(t.dataset.k, t.value);
+    if (t.dataset.k === 'fontSize') {
+      const fs = $('#fsVal'); if (fs) fs.textContent = t.value + 'px';
+      const tf = $('#tfVal'); if (tf) tf.textContent = t.value + 'px';
+    }
+    if (t.dataset.k === 'tableScale') {
+      const ts = $('#tsVal'); if (ts) ts.textContent = t.value + '%';
+    }
   }
 }
 
@@ -2418,33 +2630,14 @@ function scheduleSave() {
   saveTimer = setTimeout(saveNow, 350);
 }
 function saveNow() {
-  try {
-    localStorage.setItem(STORE_KEY, JSON.stringify({
-      v: 1,
-      elements: S.elements.map(strip),
-      bg: S.bg, bgColor: S.bgColor, bgImage: S.bgImage,
-      camera: S.camera, ink: S.ink, fontFamily: S.fontFamily, fontSize: S.fontSize
-    }));
-  } catch (err) {
-    console.warn('save failed', err);
-  }
+  saveActiveProject();
 }
 function loadSaved() {
-  try {
-    const raw = localStorage.getItem(STORE_KEY);
-    if (!raw) return false;
-    const data = JSON.parse(raw);
-    if (!data || !Array.isArray(data.elements)) return false;
-    S.elements = data.elements.map(revive);
-    S.bg = data.bg || 'paper';
-    S.bgColor = data.bgColor || null;
-    S.bgImage = data.bgImage || null;
-    if (data.camera) S.camera = data.camera;
-    if (data.ink) S.ink = data.ink;
-    if (data.fontFamily) S.fontFamily = data.fontFamily;
-    if (data.fontSize) S.fontSize = data.fontSize;
-    return true;
-  } catch (err) { return false; }
+  loadProjects();
+  const p = activeProject();
+  if (!p) return false;
+  applyProject(p);
+  return S.elements.length > 0;
 }
 
 /* -------------------------------- export ------------------------------- */
@@ -2456,58 +2649,21 @@ function download(blob, name) {
   setTimeout(() => URL.revokeObjectURL(a.href), 4000);
 }
 function exportJSON() {
-  const data = { app: 'xmind', version: 1, exportedAt: new Date().toISOString(), elements: S.elements.map(strip), bg: S.bg, bgColor: S.bgColor, bgImage: S.bgImage };
-  download(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }), 'xmind-board.json');
+  const p = activeProject();
+  if (p) Object.assign(p, snapshotBoard());
+  const data = {
+    app: 'xmind', version: 1, project: p ? p.name : 'board', exportedAt: new Date().toISOString(),
+    elements: S.elements.map(strip), bg: S.bg, bgColor: S.bgColor, bgImage: S.bgImage
+  };
+  download(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }), slug(p ? p.name : 'board') + '.json');
   toast('تم حفظ الملف / JSON saved');
 }
 function importJSON(file) {
   const reader = new FileReader();
-  reader.onload = () => {
-    try {
-      const data = JSON.parse(reader.result);
-      if (!data || !Array.isArray(data.elements)) throw new Error('bad file');
-      History.push();
-      S.elements = data.elements.map(revive);
-      S.bg = data.bg || S.bg;
-      S.bgColor = data.bgColor || null;
-      S.bgImage = data.bgImage || null;
-      S.selection = [];
-      fitToScreen();
-      afterChange(true);
-      toast('تم فتح اللوحة / Board loaded');
-    } catch (err) {
-      toast('الملف غير صالح / Invalid file');
-    }
-  };
+  reader.onload = () => { importJSONText(reader.result, 'replace'); };
   reader.readAsText(file);
 }
-function exportPNG() {
-  const b = boundsOf(S.elements);
-  const pad = 80;
-  const w = Math.max(320, b.w + pad * 2);
-  const h = Math.max(240, b.h + pad * 2);
-  const scale = Math.min(2, 4000 / Math.max(w, h));
-  const c = document.createElement('canvas');
-  c.width = Math.round(w * scale);
-  c.height = Math.round(h * scale);
-  const prev = ctx;
-  const cx = c.getContext('2d');
-  const bg = currentBg();
-  cx.fillStyle = bg.color;
-  cx.fillRect(0, 0, c.width, c.height);
-  cx.setTransform(scale, 0, 0, scale, 0, 0);
-  cx.translate(-b.x + pad, -b.y + pad);
-  ctx = cx;
-  for (const el of S.elements) {
-    if (el.type === 'text') { layoutText(el); if (el.attachedTo) syncAttached(el); }
-    drawElement(el);
-  }
-  ctx = prev;
-  c.toBlob((blob) => {
-    download(blob, 'xmind-board.png');
-    toast('تم تصدير الصورة / PNG exported');
-  }, 'image/png');
-}
+/* exportPNG (full board) lives in projects.js */
 
 /* ------------------------------- viewport ------------------------------ */
 function updateZoomLabel() {
@@ -2900,7 +3056,7 @@ function startAction(kind) {
   if (kind === 'close') { hideStart(); refreshProps(); requestRender(); return; }
   if (kind === 'resume') { hideStart(); refreshProps(); requestRender(); return; }
   if (kind === 'demo') { hideStart(); demoBoard(); toast('لوحة تجريبية / Demo board'); return; }
-  if (kind === 'open') { $('#fileInput').click(); return; }
+  if (kind === 'open') { importAsProject = true; $('#fileInput').click(); return; }
   if (kind === 'blank') {
     History.push();
     S.elements = []; S.selection = []; S.bgImage = null; S.bg = 'paper'; S.bgColor = null;
@@ -3021,7 +3177,7 @@ function wireUI() {
   $('#menuBtn').addEventListener('click', () => { buildBgGrid(); openModal('#menuModal'); });
   $('#zoomIn').addEventListener('click', () => zoomAt(VW / 2, VH / 2, 1.2));
   $('#zoomOut').addEventListener('click', () => zoomAt(VW / 2, VH / 2, 1 / 1.2));
-  $('#zoomVal').addEventListener('click', resetZoom);
+  wireExtras();
   $('#fitBtn').addEventListener('click', fitToScreen);
 
   $('#startScreen').addEventListener('click', (e) => {
@@ -3085,7 +3241,7 @@ function wireUI() {
   $('#exportPng').addEventListener('click', exportPNG);
   $('#exportJson').addEventListener('click', exportJSON);
   $('#importJson').addEventListener('click', () => $('#fileInput').click());
-  $('#fileInput').addEventListener('change', (e) => { if (e.target.files[0]) { importJSON(e.target.files[0]); hideStart(); } e.target.value = ''; });
+  $('#fileInput').addEventListener('change', (e) => { if (e.target.files[0]) { handleJsonFile(e.target.files[0]); hideStart(); } e.target.value = ''; });
   $('#demoBtn').addEventListener('click', () => { demoBoard(); closeModals(); toast('لوحة تجريبية / Demo board'); });
   $('#clearBtn').addEventListener('click', () => {
     History.push();
@@ -3098,7 +3254,8 @@ function wireUI() {
     ['O', 'دائرة'], ['A', 'سهم'], ['L', 'خط'], ['T', 'كتابة'], ['B', 'جدول'],
     ['C', 'قائمة'], ['I', 'أيقونات'], ['Ctrl+Z', 'تراجع'], ['Ctrl+Y', 'إعادة'],
     ['Tab', 'إضافة شكل'], ['1–9', 'اختيار سريع'], ['Ctrl+D', 'تكرار'], ['Del', 'حذف'],
-    ['Space', 'تحريك اللوحة'], ['Ctrl+Wheel', 'تكبير']
+    ['Space', 'تحريك اللوحة'], ['Ctrl+Wheel', 'تكبير'], ['Ctrl + / −', 'تكبير / تصغير'],
+    ['Ctrl+0', 'تكبير 100%'], ['A+ / A−', 'حجم الخط'], ['المشاريع', 'أكتر من لوحة']
   ].map(([k, v]) => `<div><b>${k}</b> — ${v}</div>`).join('');
 
   // paste image
@@ -3110,6 +3267,849 @@ function wireUI() {
     }
   });
   window.addEventListener('resize', resizeCanvas);
+}
+
+</script>
+<script>
+'use strict';
+/* =========================================================================
+   extras.js : free-text controls, table scaling, zoom presets,
+   JSON import (file + pasted text) and the AI project-explainer builder
+   ========================================================================= */
+
+const TEXT_COLORS = [
+  '#1f2430', '#5c6270', '#e03131', '#f08c00', '#2f9e44', '#1c7ed6', '#7048e8', '#c2255c',
+  '#0b7285', '#e8590c', '#ffffff', '#ffec99', '#b2f2bb', '#a5d8ff', '#ffc9c9', '#d0bfff'
+];
+
+/* -------------------------------- zoom --------------------------------- */
+function setZoom(z) {
+  z = clamp(Number(z) || 1, 0.08, 8);
+  zoomAt(VW / 2, VH / 2, z / S.camera.zoom);
+}
+function wireZoomPop() {
+  const pop = $('#zoomPop'), val = $('#zoomVal');
+  if (!pop || !val) return;
+  val.addEventListener('click', (e) => { e.stopPropagation(); pop.hidden = !pop.hidden; });
+  pop.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-zoom]');
+    if (!b) return;
+    const v = b.dataset.zoom;
+    if (v === 'fit') fitToScreen();
+    else if (v === 'reset') resetZoom();
+    else setZoom(Number(v));
+    pop.hidden = true;
+  });
+  document.addEventListener('click', (e) => {
+    if (pop.hidden) return;
+    if (e.target.closest('#zoomPop') || e.target.closest('#zoomVal')) return;
+    pop.hidden = true;
+  });
+}
+
+/* --------------------------- table scaling ----------------------------- */
+function scaleTableTo(el, pct) {
+  pct = clamp(Number(pct) || 100, 40, 250);
+  const cur = el.tableScale || 100;
+  const k = pct / cur;
+  el.tableScale = pct;
+  if (!isFinite(k) || Math.abs(k - 1) < 0.001) return;
+  el.w = Math.max(60, el.w * k);
+  el.h = Math.max(40, el.h * k);
+  el.colW = (el.colW || []).map((c) => c * k);
+  el.rowH = (el.rowH || []).map((r) => r * k);
+  el.fontSize = clamp(Math.round((el.fontSize || 16) * k), 8, 72);
+  bump(el);
+}
+
+/* ------------------------------ helpers -------------------------------- */
+function shiftEls(list, dx, dy) {
+  if (!dx && !dy) return;
+  for (const el of list) {
+    el.x += dx; el.y += dy;
+    if (el.points) el.points = el.points.map((p) => ({ x: p.x + dx, y: p.y + dy }));
+    bump(el);
+  }
+}
+function measureTextBox(text, opts) {
+  opts = opts || {};
+  const t = makeText(0, 0, text);
+  t.fontFamily = opts.font || 'Aref Ruqaa';
+  t.fontSize = opts.size || 20;
+  t.fontWeight = opts.weight || 400;
+  t.maxW = opts.maxW || 260;
+  layoutText(t);
+  return { w: t.w, h: t.h };
+}
+function sanitizeEls(list) {
+  return (Array.isArray(list) ? list : []).filter((e) => e && typeof e === 'object' && typeof e.type === 'string').map((raw) => {
+    const el = revive(JSON.parse(JSON.stringify(raw)));
+    el.id = el.id || uid();
+    if (!el.seed) el.seed = randInt(1, 999999);
+    el.v = 0;
+    el._m = null;
+    if (el.type === 'text') layoutText(el);
+    return el;
+  });
+}
+function mergeAnchor(els) {
+  const b = boundsOf(S.elements);
+  if (!isFinite(b.x) || !b.w) return { x: 0, y: 0 };
+  const nb = boundsOf(els);
+  return { x: b.x + b.w + 140 - nb.x, y: b.y - nb.y };
+}
+
+/* ---------------------------- JSON import ------------------------------ */
+function boardIsExplainer(data) {
+  if (!data || typeof data !== 'object') return false;
+  if (Array.isArray(data.elements)) return false;
+  return !!(data.tree || data.map || data.sections || data.project || data.summary);
+}
+function importJSONText(raw, mode) {
+  let data;
+  try { data = JSON.parse(String(raw || '').trim()); }
+  catch (err) { toast('النص مش JSON صالح / Not valid JSON'); return false; }
+  if (Array.isArray(data)) data = { elements: data };
+  if (!data || typeof data !== 'object') { toast('محتوى غير معروف / Unknown content'); return false; }
+
+  History.push();
+  let els = [];
+  if (boardIsExplainer(data)) {
+    els = buildExplainerBoard(data);
+    if (!els.length) { toast('الشرح فاضي / Empty explanation'); return false; }
+    if (mode === 'merge') {
+      const a = mergeAnchor(els);
+      shiftEls(els, a.x, a.y);
+      S.elements.push(...els);
+    } else {
+      S.elements = els;
+      S.bg = 'paper'; S.bgColor = null; S.bgImage = null;
+    }
+  } else if (Array.isArray(data.elements)) {
+    els = sanitizeEls(data.elements);
+    if (!els.length) { toast('مفيش عناصر في الملف / No elements'); return false; }
+    if (mode === 'merge') {
+      const a = mergeAnchor(els);
+      shiftEls(els, a.x, a.y);
+      S.elements.push(...els);
+    } else {
+      S.elements = els;
+      S.bg = data.bg || S.bg;
+      S.bgColor = data.bgColor || null;
+      S.bgImage = data.bgImage || null;
+    }
+  } else {
+    toast('صيغة غير معروفة / Unknown format');
+    return false;
+  }
+  S.selection = [];
+  fitToScreen();
+  afterChange(true);
+  toast('تم الاستيراد / Imported');
+  return true;
+}
+
+/* ------------------- AI explanation -> board layout --------------------- */
+function normalizeTree(data) {
+  let count = 0;
+  const norm = (n, depth) => {
+    if (!n || count > 90) return null;
+    if (typeof n === 'string') { count++; return { title: n, children: [] }; }
+    const title = String(n.title || n.name || n.label || n.text || '').trim();
+    if (!title) return null;
+    count++;
+    const kids = depth >= 3 ? [] : (Array.isArray(n.children) ? n.children : []).map((c) => norm(c, depth + 1)).filter(Boolean).slice(0, 8);
+    return { title, children: kids };
+  };
+  const src = data.tree || data.map;
+  if (src) { const t = norm(src, 0); if (t) return t; }
+  if (Array.isArray(data.sections) && data.sections.length) {
+    return {
+      title: String(data.project || data.name || 'المشروع'),
+      children: data.sections.map((s) => ({
+        title: String(s.title || ''),
+        children: (s.points || s.items || []).slice(0, 5).map((p) => ({ title: String(p), children: [] }))
+      }))
+    };
+  }
+  return null;
+}
+
+function buildExplainerBoard(data) {
+  const out = [];
+  const add = (el) => { out.push(el); return el; };
+  const ink = '#1f2430';
+  const muted = '#5c6270';
+  const COLORS = ['#ffec99', '#a5d8ff', '#b2f2bb', '#d0bfff', '#ffd8a8', '#ffc9c9', '#e9ecef'];
+  const project = String(data.project || data.name || 'شرح مشروع').trim();
+
+  /* header */
+  const title = add(makeText(0, 0, project));
+  title.fontFamily = 'Aref Ruqaa'; title.fontSize = 40; title.fontWeight = 700;
+  title.maxW = 1200; title.textAlign = 'right'; title.stroke = ink;
+  layoutText(title);
+  let y = 0;
+  title.x = -title.w / 2; title.y = y;
+  y += title.h + 10;
+
+  if (data.tech) {
+    const tech = Array.isArray(data.tech) ? data.tech.join(' · ') : String(data.tech);
+    if (tech.trim()) {
+      const tl = add(makeText(0, 0, 'التقنيات: ' + tech));
+      tl.fontFamily = 'Marhey'; tl.fontSize = 17; tl.stroke = muted; tl.maxW = 1100; tl.textAlign = 'right';
+      layoutText(tl);
+      tl.x = -tl.w / 2; tl.y = y;
+      y += tl.h + 10;
+    }
+  }
+  if (data.summary) {
+    const sum = add(makeText(0, 0, String(data.summary)));
+    sum.fontFamily = 'Cairo'; sum.fontSize = 19; sum.maxW = 1100; sum.textAlign = 'right'; sum.stroke = ink;
+    layoutText(sum);
+    sum.x = -sum.w / 2; sum.y = y;
+    y += sum.h + 40;
+  }
+
+  /* mind map */
+  const tree = normalizeTree(data);
+  if (tree) {
+    const COL = 380, GAPY = 22;
+    const nodes = [];
+    let cursor = 0;
+    const place = (n, depth) => {
+      const m = measureTextBox(n.title, { size: depth === 0 ? 22 : 19, weight: depth === 0 ? 700 : 400, maxW: 280 });
+      n.w = clamp(Math.round(m.w) + 34, 150, 330);
+      n.h = Math.max(58, m.h + 26);
+      const kids = (n.children || []).map((c) => place(c, depth + 1));
+      if (!kids.length) { n.y = cursor; cursor += n.h + GAPY; }
+      else {
+        const last = kids[kids.length - 1];
+        n.y = (kids[0].y + last.y + last.h) / 2 - n.h / 2;
+      }
+      n.x = -(depth * COL) - n.w;
+      n.depth = depth;
+      nodes.push(n);
+      return n;
+    };
+    place(tree, 0);
+    const startIdx = out.length;
+    for (const n of nodes) {
+      for (const c of (n.children || [])) {
+        const ar = makeLine(n.x, n.y + n.h / 2, c.x + c.w, c.y + c.h / 2, true);
+        ar.stroke = muted; ar.strokeWidth = 1.8; ar.roughness = 1.1;
+        add(ar);
+      }
+    }
+    for (const n of nodes) {
+      const box = makeShape('rect', n.x, n.y, n.w, n.h);
+      box.fill = n.depth === 0 ? '#ffec99' : COLORS[(n.depth + 1) % COLORS.length];
+      box.fillStyle = n.depth === 0 ? 'solid' : 'hachure';
+      box.roughness = 1.2;
+      add(box);
+      const label = makeText(0, 0, n.title);
+      label.fontFamily = 'Aref Ruqaa';
+      label.fontSize = n.depth === 0 ? 22 : 19;
+      label.fontWeight = n.depth === 0 ? 700 : 400;
+      label.maxW = n.w - 26;
+      label.stroke = ink;
+      layoutText(label);
+      label.x = n.x + (n.w - label.w) / 2;
+      label.y = n.y + (n.h - label.h) / 2;
+      add(label);
+    }
+    const tb = boundsOf(nodes.map((n) => ({ x: n.x, y: n.y, w: n.w, h: n.h, angle: 0 })));
+    shiftEls(out.slice(startIdx), -(tb.x + tb.w / 2), y - tb.y);
+    y += tb.h + 56;
+  }
+
+  /* sections */
+  const sections = Array.isArray(data.sections) ? data.sections : [];
+  if (sections.length) {
+    const W = 520, GAP = 26;
+    let col = 0, rowTop = y, rowH = 0;
+    for (const s of sections) {
+      const points = (s.points || s.items || []).map((p) => '• ' + String(p));
+      const bullets = points.join('\n');
+      const bodyM = measureTextBox(bullets || ' ', { font: 'Cairo', size: 17, maxW: W - 44 });
+      const titleM = measureTextBox(String(s.title || ''), { size: 21, weight: 700, maxW: W - 44 });
+      const h = Math.max(100, 20 + titleM.h + 10 + bodyM.h + 20);
+      if (col === 2) { col = 0; rowTop += rowH + GAP; rowH = 0; }
+      const sx = -(2 * W + GAP) / 2 + col * (W + GAP);
+      const box = makeShape('rect', sx, rowTop, W, h);
+      box.fill = '#ffffff'; box.fillStyle = 'solid'; box.roughness = 0.9;
+      add(box);
+      const st = add(makeText(0, 0, String(s.title || '')));
+      st.fontFamily = 'Aref Ruqaa'; st.fontSize = 21; st.fontWeight = 700; st.maxW = W - 44;
+      st.textAlign = 'right'; st.stroke = ink;
+      layoutText(st);
+      st.x = sx + W - 22 - st.w; st.y = rowTop + 16;
+      if (bullets) {
+        const sb = add(makeText(0, 0, bullets));
+        sb.fontFamily = 'Cairo'; sb.fontSize = 17; sb.maxW = W - 44; sb.textAlign = 'right'; sb.stroke = '#2b3040';
+        layoutText(sb);
+        sb.x = sx + W - 22 - sb.w; sb.y = rowTop + 16 + st.h + 10;
+      }
+      rowH = Math.max(rowH, h);
+      col++;
+    }
+    y = rowTop + rowH + 52;
+  }
+
+  /* files table */
+  if (Array.isArray(data.files) && data.files.length) {
+    const cap = add(makeText(0, 0, 'أهم الملفات / Key files'));
+    cap.fontFamily = 'Aref Ruqaa'; cap.fontSize = 24; cap.fontWeight = 700; cap.textAlign = 'right'; cap.stroke = ink;
+    layoutText(cap); cap.x = 470 - cap.w; cap.y = y;
+    y += cap.h + 14;
+    const rows = data.files.length + 1;
+    const tbl = makeTable(-470, y, 940, Math.max(120, rows * 46), rows, 2);
+    tbl.fontSize = 16; tbl.fontFamily = 'Aref Ruqaa'; tbl.rtl = true;
+    tbl.cells = [['الملف / File', 'دوره في المشروع / Role']].concat(
+      data.files.map((f) => [String(f.path || f.file || ''), String(f.role || f.desc || '')])
+    );
+    bump(tbl); add(tbl);
+    y += tbl.h + 52;
+  }
+
+  /* run flow */
+  if (Array.isArray(data.flow) && data.flow.length) {
+    const cap = add(makeText(0, 0, 'خطوات التشغيل / Run steps'));
+    cap.fontFamily = 'Aref Ruqaa'; cap.fontSize = 24; cap.fontWeight = 700; cap.textAlign = 'right'; cap.stroke = ink;
+    layoutText(cap); cap.x = 380 - cap.w; cap.y = y;
+    y += cap.h + 14;
+    const cl = makeChecklist(-380, y);
+    cl.w = 760; cl.fontSize = 20; cl.fontFamily = 'Aref Ruqaa'; cl.rtl = true;
+    cl.items = data.flow.map((f) => ({ text: String(f), checked: false }));
+    bump(cl); layoutChecklist(cl); add(cl);
+    y += cl.h + 52;
+  }
+
+  /* glossary */
+  if (Array.isArray(data.glossary) && data.glossary.length) {
+    const cap = add(makeText(0, 0, 'مصطلحات / Glossary'));
+    cap.fontFamily = 'Aref Ruqaa'; cap.fontSize = 24; cap.fontWeight = 700; cap.textAlign = 'right'; cap.stroke = ink;
+    layoutText(cap); cap.x = 470 - cap.w; cap.y = y;
+    y += cap.h + 14;
+    const rows = data.glossary.length + 1;
+    const tbl = makeTable(-470, y, 940, Math.max(110, rows * 42), rows, 2);
+    tbl.fontSize = 16; tbl.fontFamily = 'Aref Ruqaa'; tbl.rtl = true;
+    tbl.cells = [['المصطلح / Term', 'معناه بالعربي / Meaning']].concat(
+      data.glossary.map((g) => [String(g.term || g.name || ''), String(g.meaning || g.desc || '')])
+    );
+    bump(tbl); add(tbl);
+    y += tbl.h + 52;
+  }
+
+  /* notes */
+  if (Array.isArray(data.notes) && data.notes.length) {
+    const txt = data.notes.map((n) => '• ' + String(n)).join('\n');
+    const m = measureTextBox(txt, { font: 'Cairo', size: 17, maxW: 800 });
+    const note = makeShape('rect', -430, y, 860, Math.max(96, m.h + 44));
+    note.fill = '#ffec99'; note.fillStyle = 'solid'; note.roughness = 1;
+    add(note);
+    const nt = add(makeText(0, 0, txt));
+    nt.fontFamily = 'Cairo'; nt.fontSize = 17; nt.maxW = 800; nt.textAlign = 'right'; nt.stroke = ink;
+    layoutText(nt);
+    nt.x = 430 - 30 - nt.w; nt.y = y + 22;
+    y += note.h + 30;
+  }
+
+  if (!out.length) return out;
+  const b = boundsOf(out);
+  shiftEls(out, -(b.x + b.w / 2), 0);
+  return out;
+}
+
+/* ------------------------- project-analysis prompt ---------------------- */
+const PROMPT_LINES = [
+  'أنت مهندس برمجيات أول وكبير مراجعين في نفس الوقت. مهمتك: تفحص المشروع البرمجي المرفق بالكامل، وتشرحه بالعربي المصري البسيط، وترجع النتيجة في صيغة JSON جاهزة للاستيراد في برنامج XMind (خريطة ذهنية + شرح كامل).',
+  '',
+  '## 1) قواعد الفحص',
+  '- اقرأ كل الملفات المهمة: هيكل المجلدات، package.json أو requirements.txt أو composer.json أو pubspec.yaml، ملفات الإعدادات، المسارات (routes)، الصفحات، المكونات (components)، الخدمات، طبقة البيانات (models / schema / migrations)، الـ API، الاختبارات، سكربتات التشغيل، و README.',
+  '- ممنوع تفترض أي حاجة مش مكتوبة في الملفات. لو حاجة مش واضحة اكتب: غير واضح في الكود.',
+  '- متكتبش أي قيمة سرية (مفاتيح، كلمات مرور، توكنات). اذكر أسماء المتغيرات بس.',
+  '- اربط كل وظيفة بالملف اللي فيها، واذكر رقم السطر لو قدرت.',
+  '- الشرح بالعربي المصري، بسيط ومباشر، من غير حشو ومن غير كلام إنجليزي زايد.',
+  '',
+  '## 2) شكل الإخراج',
+  'رجّع JSON فقط: من غير أي كلام قبله أو بعده، ومن غير علامات كود، وبالشكل ده بالظبط:',
+  '{',
+  '  "format": "xmind-explainer/v1",',
+  '  "project": "اسم المشروع",',
+  '  "summary": "من 3 لـ 6 أسطر: المشروع بيعمل إيه، لمين، وأهم حاجة فيه.",',
+  '  "tech": ["React", "Node.js", "PostgreSQL"],',
+  '  "tree": {',
+  '    "title": "اسم المشروع",',
+  '    "children": [',
+  '      { "title": "المعمارية", "children": [ { "title": "الواجهة: React + Vite" }, { "title": "الباك إند: Express" } ] },',
+  '      { "title": "أهم الملفات", "children": [ { "title": "src/App.jsx نقطة الدخول" } ] }',
+  '    ]',
+  '  },',
+  '  "sections": [',
+  '    { "title": "المعمارية والتدفق", "points": ["نقطة 1", "نقطة 2", "نقطة 3"] }',
+  '  ],',
+  '  "files": [ { "path": "src/App.jsx", "role": "نقطة الدخول وتركيب الصفحات" } ],',
+  '  "flow": ["تنزيل المشروع", "تثبيت الحزم", "تجهيز ملف المتغيرات", "تشغيل المشروع محلياً"],',
+  '  "glossary": [ { "term": "State", "meaning": "حالة الواجهة اللي بتتغير" } ],',
+  '  "notes": ["ملاحظة أو تحذير أو مقترح تحسين"]',
+  '}',
+  '',
+  '## 3) تفاصيل الحقول',
+  '- project: اسم المشروع زي ما هو مكتوب.',
+  '- summary: ملخص قصير يخلي أي حد يفهم المشروع من أول قراءة.',
+  '- tech: أهم 3 لـ 12 تقنية أو مكتبة مستخدمة فعلاً في الكود.',
+  '- tree: الخريطة الذهنية. الجذر اسم المشروع، وتحته من 5 لـ 8 فروع: المعمارية، أهم الملفات، الصفحات والمسارات، البيانات، التشغيل، نقاط القوة، المخاطر والديون الفنية. كل فرع تحته من 2 لـ 6 أبناء، وكل عنوان 6 كلمات كحد أقصى. أقصى عمق 3 مستويات وأقصى عدد عناصر 60.',
+  '- sections: من 4 لـ 8 أقسام شرح تفصيلي، كل قسم عنوان ومن 5 لـ 10 نقاط، وكل نقطة جملة كاملة مفيدة.',
+  '- files: من 5 لـ 15 ملف من الأهم للأقل أهمية، وكل ملف بدوره في المشروع.',
+  '- flow: خطوات تشغيل المشروع من أول ما تنزّله لحد ما يشتغل على جهازك، خطوة واحدة في كل عنصر.',
+  '- glossary: من 5 لـ 12 مصطلح تقني ورد في الكود، ومعناه بالعربي ببساطة.',
+  '- notes: من 3 لـ 8 ملاحظات: مخاطر، أخطاء محتملة، ديون فنية، ومقترحات تحسين مرتبة بالأهمية.',
+  '',
+  '## 4) لو المشروع كبير',
+  '- ابدأ بالملفات الأساسية، واذكر في notes إن فيه أجزاء اتفحصت بشكل أعمق من غيرها.',
+  '- لو فيه أكثر من تطبيق (واجهة / باك إند / موبايل) اعمل قسم لكل واحد منهم.',
+  '',
+  'ابدأ الفحص دلوقتي، وارجع JSON بس.'
+];
+const PROMPT_TEXT = PROMPT_LINES.join('\n');
+
+/* ------------------------------ modal wiring ---------------------------- */
+let jsonMode = 'replace';
+
+function copyText(str) {
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    return navigator.clipboard.writeText(str).then(() => true).catch(() => copyFallback(str));
+  }
+  return Promise.resolve(copyFallback(str));
+}
+function copyFallback(str) {
+  try {
+    const ta = document.createElement('textarea');
+    ta.value = str;
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    const ok = document.execCommand('copy');
+    ta.remove();
+    return ok;
+  } catch (err) { return false; }
+}
+
+function openPrompt() {
+  const box = $('#promptText');
+  if (box) box.value = PROMPT_TEXT;
+  openModal('#promptModal');
+}
+function openJsonImport() {
+  openModal('#jsonModal');
+  setTimeout(() => { const t = $('#jsonInput'); if (t) t.focus(); }, 60);
+}
+function setJsonMode(m) {
+  jsonMode = m === 'merge' ? 'merge' : 'replace';
+  $$('#jsonModal [data-mode]').forEach((b) => b.classList.toggle('sel', b.dataset.mode === jsonMode));
+}
+
+function wireExtras() {
+  wireZoomPop();
+
+  const promptBtn = $('#promptBtn');
+  if (promptBtn) promptBtn.addEventListener('click', () => { closeModals(); openPrompt(); });
+  const pasteBtn = $('#pasteJsonBtn');
+  if (pasteBtn) pasteBtn.addEventListener('click', () => { closeModals(); openJsonImport(); });
+
+  const startTile = $('#startScreen');
+  if (startTile) startTile.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-start="prompt"]');
+    if (b) { e.preventDefault(); hideStart(); openPrompt(); }
+  });
+
+  $$('#jsonModal [data-mode]').forEach((b) => b.addEventListener('click', () => setJsonMode(b.dataset.mode)));
+  const go = $('#jsonImportGo');
+  if (go) go.addEventListener('click', () => {
+    const raw = ($('#jsonInput') || {}).value || '';
+    if (!raw.trim()) { toast('الصق JSON الأول / Paste JSON first'); return; }
+    if (importJSONText(raw, jsonMode)) { closeModals(); const t = $('#jsonInput'); if (t) t.value = ''; }
+  });
+  const jsonFile = $('#jsonFileBtn');
+  if (jsonFile) jsonFile.addEventListener('click', () => $('#fileInput').click());
+
+  const copyBtn = $('#copyPrompt');
+  if (copyBtn) copyBtn.addEventListener('click', () => {
+    copyText(($('#promptText') || {}).value || PROMPT_TEXT).then((ok) => {
+      toast(ok ? 'تم نسخ البرومبت / Prompt copied' : 'انسخ النص يدوي / Copy manually');
+    });
+  });
+  const dlBtn = $('#downloadPrompt');
+  if (dlBtn) dlBtn.addEventListener('click', () => {
+    download(new Blob([PROMPT_TEXT], { type: 'text/plain;charset=utf-8' }), 'xmind-project-prompt.txt');
+    toast('تم تحميل البرومبت / Prompt saved');
+  });
+  const toImport = $('#promptToImport');
+  if (toImport) toImport.addEventListener('click', () => { closeModals(); openJsonImport(); });
+
+  const box = $('#promptText');
+  if (box && !box.value) box.value = PROMPT_TEXT;
+
+  wireProjects();
+}
+
+/* =========================================================================
+   projects.js : multiple saved boards (projects), easy save,
+   per-project export/import, and full-board PNG export
+   ========================================================================= */
+
+const PROJECTS_KEY = 'xmind.projects.v1';
+const LEGACY_KEY = 'xmind.board.v1';
+let PROJECTS = { items: [], activeId: null };
+let importAsProject = false;
+
+function esc(s) {
+  return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+function slug(name) {
+  const s = String(name || 'board').trim().replace(/[^\w\u0600-\u06FF]+/g, '-').replace(/^-+|-+$/g, '');
+  return s || 'board';
+}
+function newProject(name) {
+  return {
+    id: 'p' + uid(),
+    name: name || 'لوحة جديدة',
+    updatedAt: Date.now(),
+    elements: [], bg: 'paper', bgColor: null, bgImage: null, camera: null
+  };
+}
+function activeProject() {
+  return PROJECTS.items.find((p) => p.id === PROJECTS.activeId) || PROJECTS.items[0] || null;
+}
+function saveProjects() {
+  try { localStorage.setItem(PROJECTS_KEY, JSON.stringify(PROJECTS)); }
+  catch (err) { console.warn('projects save failed', err); }
+}
+function snapshotBoard() {
+  return {
+    elements: S.elements.map(strip),
+    bg: S.bg, bgColor: S.bgColor, bgImage: S.bgImage,
+    camera: { x: S.camera.x, y: S.camera.y, zoom: S.camera.zoom }
+  };
+}
+function saveActiveProject() {
+  const p = activeProject();
+  if (!p) return;
+  Object.assign(p, snapshotBoard());
+  p.updatedAt = Date.now();
+  saveProjects();
+  updateProjLabel();
+}
+function loadProjects() {
+  PROJECTS = { items: [], activeId: null };
+  try {
+    const raw = localStorage.getItem(PROJECTS_KEY);
+    if (raw) {
+      const d = JSON.parse(raw);
+      if (d && Array.isArray(d.items)) PROJECTS = { items: d.items, activeId: d.activeId || null };
+    }
+  } catch (err) { console.warn('projects load failed', err); }
+
+  if (!PROJECTS.items.length) {
+    let legacy = null;
+    try { legacy = JSON.parse(localStorage.getItem(LEGACY_KEY) || 'null'); } catch (err) { legacy = null; }
+    const p = newProject(legacy && Array.isArray(legacy.elements) && legacy.elements.length ? 'لوحتي' : 'لوحتي الأولى');
+    if (legacy && Array.isArray(legacy.elements)) {
+      p.elements = legacy.elements;
+      p.bg = legacy.bg || 'paper';
+      p.bgColor = legacy.bgColor || null;
+      p.bgImage = legacy.bgImage || null;
+      p.camera = legacy.camera || null;
+    }
+    PROJECTS.items = [p];
+    PROJECTS.activeId = p.id;
+  }
+  if (!PROJECTS.activeId || !PROJECTS.items.some((p) => p.id === PROJECTS.activeId)) {
+    PROJECTS.activeId = PROJECTS.items[0].id;
+  }
+  saveProjects();
+  updateProjLabel();
+}
+function applyProject(p) {
+  S.elements = (p.elements || []).map(revive);
+  S.bg = p.bg || 'paper';
+  S.bgColor = p.bgColor || null;
+  S.bgImage = p.bgImage || null;
+  S.selection = [];
+  History.undo.length = 0;
+  History.redo.length = 0;
+  updateUndoUI();
+  if (p.camera && p.camera.zoom) {
+    S.camera = { x: p.camera.x, y: p.camera.y, zoom: p.camera.zoom };
+    requestRender();
+    updateZoomLabel();
+  } else if (S.elements.length) {
+    fitToScreen();
+  } else {
+    resetZoom();
+  }
+  refreshProps();
+  requestRender();
+  updateProjLabel();
+}
+function openProject(id) {
+  if (id === PROJECTS.activeId) { closeModals(); return; }
+  saveActiveProject();
+  PROJECTS.activeId = id;
+  saveProjects();
+  const p = activeProject();
+  if (p) applyProject(p);
+  renderProjects();
+  closeModals();
+  hideStart();
+  toast('تم فتح المشروع / Project opened');
+}
+function createProject(name) {
+  saveActiveProject();
+  const p = newProject(name || 'لوحة جديدة');
+  PROJECTS.items.push(p);
+  PROJECTS.activeId = p.id;
+  saveProjects();
+  applyProject(p);
+  renderProjects();
+  closeModals();
+  hideStart();
+  resetZoom();
+  toast('مشروع جديد / New project');
+  setTimeout(() => {
+    const inp = $('#projList') && $('#projList').querySelector('.proj-row.active .proj-name');
+    if (inp) { inp.focus(); inp.select(); }
+  }, 80);
+}
+function renameProject(id, name) {
+  const p = PROJECTS.items.find((x) => x.id === id);
+  if (!p) return;
+  const clean = String(name || '').trim();
+  p.name = clean || 'بدون اسم';
+  p.updatedAt = Date.now();
+  saveProjects();
+  updateProjLabel();
+}
+function duplicateProject(id) {
+  const src = PROJECTS.items.find((x) => x.id === id);
+  if (!src) return;
+  if (id === PROJECTS.activeId) Object.assign(src, snapshotBoard());
+  const copy = JSON.parse(JSON.stringify(src));
+  copy.id = 'p' + uid();
+  copy.name = src.name + ' (نسخة)';
+  copy.updatedAt = Date.now();
+  PROJECTS.items.push(copy);
+  saveProjects();
+  renderProjects();
+  toast('تم تكرار المشروع / Project duplicated');
+}
+function deleteProject(id) {
+  if (PROJECTS.items.length <= 1) { toast('لازم يفضل مشروع واحد على الأقل / Keep at least one project'); return; }
+  const wasActive = id === PROJECTS.activeId;
+  PROJECTS.items = PROJECTS.items.filter((p) => p.id !== id);
+  if (wasActive) {
+    PROJECTS.activeId = PROJECTS.items[0].id;
+    applyProject(activeProject());
+  }
+  saveProjects();
+  renderProjects();
+  toast('تم حذف المشروع / Project deleted');
+}
+function exportProject(id) {
+  const p = PROJECTS.items.find((x) => x.id === id) || activeProject();
+  if (!p) return;
+  if (id === PROJECTS.activeId) Object.assign(p, snapshotBoard());
+  const data = {
+    app: 'xmind', version: 1, project: p.name, exportedAt: new Date().toISOString(),
+    elements: p.elements || [], bg: p.bg || 'paper', bgColor: p.bgColor || null, bgImage: p.bgImage || null
+  };
+  download(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }), slug(p.name) + '.json');
+  toast('تم تصدير المشروع / Project exported');
+}
+function importProjectFile(file) {
+  const reader = new FileReader();
+  reader.onload = () => {
+    let data;
+    try { data = JSON.parse(reader.result); } catch (err) { toast('ملف غير صالح / Invalid file'); return; }
+    if (Array.isArray(data)) data = { elements: data };
+    if (!data || (!Array.isArray(data.elements) && !boardIsExplainer(data))) { toast('ملف غير معروف / Unknown file'); return; }
+    saveActiveProject();
+    const p = newProject(data.project || data.name || String(file.name || '').replace(/\.json$/i, '') || 'مشروع مستورد');
+    if (boardIsExplainer(data)) {
+      p.elements = buildExplainerBoard(data).map(strip);
+    } else {
+      p.elements = sanitizeEls(data.elements).map(strip);
+    }
+    p.bg = data.bg || 'paper';
+    p.bgColor = data.bgColor || null;
+    p.bgImage = data.bgImage || null;
+    PROJECTS.items.push(p);
+    PROJECTS.activeId = p.id;
+    saveProjects();
+    applyProject(p);
+    renderProjects();
+    closeModals();
+    hideStart();
+    toast('تم استيراد المشروع / Project imported');
+  };
+  reader.readAsText(file);
+}
+function handleJsonFile(file) {
+  if (!file) return;
+  if (importAsProject) { importAsProject = false; importProjectFile(file); return; }
+  importJSON(file);
+}
+function when(t) {
+  const d = new Date(t);
+  const pad = (n) => String(n).padStart(2, '0');
+  return pad(d.getHours()) + ':' + pad(d.getMinutes());
+}
+function renderProjects() {
+  const list = $('#projList');
+  if (!list) return;
+  list.innerHTML = PROJECTS.items.slice().sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0)).map((p) => {
+    const active = p.id === PROJECTS.activeId;
+    const n = (p.elements || []).length;
+    return '<div class="proj-row' + (active ? ' active' : '') + '" data-id="' + p.id + '">' +
+      '<span class="proj-ico">✎</span>' +
+      '<input class="proj-name" data-id="' + p.id + '" value="' + esc(p.name) + '" aria-label="اسم المشروع / Project name">' +
+      '<span class="proj-meta">' + n + ' عنصر · ' + when(p.updatedAt) + (active ? ' · مفتوح' : '') + '</span>' +
+      '<div class="proj-acts">' +
+      '<button class="btn ghost sm" data-pact="open">' + (active ? 'مفتوح' : 'فتح') + '</button>' +
+      '<button class="btn ghost sm" data-pact="dup">تكرار</button>' +
+      '<button class="btn ghost sm" data-pact="export">تصدير</button>' +
+      '<button class="btn danger sm" data-pact="del">حذف</button>' +
+      '</div></div>';
+  }).join('');
+}
+function updateProjLabel() {
+  const p = activeProject();
+  const nm = $('#projName');
+  if (nm) nm.textContent = p ? p.name : 'بدون اسم';
+  const b = $('#projBtn');
+  if (b) b.title = 'المشاريع / Projects — ' + (p ? p.name : '');
+}
+function openProjects() {
+  saveActiveProject();
+  renderProjects();
+  openModal('#projectsModal');
+}
+
+/* ------------------------- full board PNG export ------------------------ */
+function waitImage(img) {
+  return new Promise((res) => {
+    if (!img) return res();
+    if (img.complete && img.naturalWidth) return res();
+    let done = false;
+    const fin = () => { if (!done) { done = true; res(); } };
+    img.addEventListener('load', fin);
+    img.addEventListener('error', fin);
+    setTimeout(fin, 2500);
+  });
+}
+function ensureImagesForExport() {
+  const jobs = [];
+  if (S.bgImage) {
+    if (bgImageSrc !== S.bgImage || !bgImageEl) {
+      bgImageSrc = S.bgImage;
+      bgImageEl = new Image();
+      bgImageEl.src = S.bgImage;
+    }
+    jobs.push(waitImage(bgImageEl));
+  }
+  for (const el of S.elements) {
+    if (el.type === 'icon') jobs.push(waitImage(iconImage(el)));
+    else if (el.type === 'image') {
+      let img = imageCache.get(el.src);
+      if (!img) { img = new Image(); img.src = el.src; imageCache.set(el.src, img); }
+      jobs.push(waitImage(img));
+    }
+  }
+  return Promise.all(jobs);
+}
+function exportPNG() {
+  if (typeof commitEdit === 'function') commitEdit();
+  if (!S.elements.length) { toast('اللوحة فاضية / Board is empty'); return; }
+  toast('بنجهز الصورة… / Preparing image');
+  ensureImagesForExport().then(() => drawBoardPng());
+}
+function drawBoardPng() {
+  const b = boundsOf(S.elements);
+  const pad = 90;
+  const w = Math.max(320, b.w + pad * 2);
+  const h = Math.max(240, b.h + pad * 2);
+  const scale = clamp(Math.min(3, 6000 / Math.max(w, h)), 0.4, 3);
+  const c = document.createElement('canvas');
+  c.width = Math.round(w * scale);
+  c.height = Math.round(h * scale);
+  const cx = c.getContext('2d');
+  const bg = currentBg();
+  cx.fillStyle = bg.color;
+  cx.fillRect(0, 0, c.width, c.height);
+  if (S.bgImage && bgImageEl && bgImageEl.complete && bgImageEl.naturalWidth) {
+    const iw = bgImageEl.naturalWidth, ih = bgImageEl.naturalHeight;
+    const k = Math.max(c.width / iw, c.height / ih);
+    cx.save();
+    cx.globalAlpha = 0.92;
+    cx.drawImage(bgImageEl, (c.width - iw * k) / 2, (c.height - ih * k) / 2, iw * k, ih * k);
+    cx.restore();
+  }
+  cx.setTransform(scale, 0, 0, scale, 0, 0);
+  cx.translate(-b.x + pad, -b.y + pad);
+  const prev = ctx;
+  ctx = cx;
+  for (const el of S.elements) {
+    if (el.type === 'text') { layoutText(el); if (el.attachedTo) syncAttached(el); }
+    drawElement(el);
+  }
+  ctx = prev;
+  c.toBlob((blob) => {
+    download(blob, 'xmind-board.png');
+    toast('تم تصدير السبورة كاملة / Full board exported');
+  }, 'image/png');
+}
+
+/* ------------------------------- wiring --------------------------------- */
+function wireProjects() {
+  const btn = $('#projBtn');
+  if (btn) btn.addEventListener('click', openProjects);
+  const menuBtn = $('#menuProjects');
+  if (menuBtn) menuBtn.addEventListener('click', () => { closeModals(); openProjects(); });
+
+  const list = $('#projList');
+  if (list) {
+    list.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-pact]');
+      if (!b) return;
+      const row = b.closest('[data-id]');
+      if (!row) return;
+      const id = row.dataset.id;
+      const act = b.dataset.pact;
+      if (act === 'open') return openProject(id);
+      if (act === 'dup') return duplicateProject(id);
+      if (act === 'export') return exportProject(id);
+      if (act === 'del') {
+        if (b.dataset.armed === '1') return deleteProject(id);
+        b.dataset.armed = '1';
+        b.textContent = 'تأكيد؟';
+        setTimeout(() => {
+          if (b.isConnected) { b.dataset.armed = ''; b.textContent = 'حذف'; }
+        }, 2800);
+        return;
+      }
+    });
+    list.addEventListener('change', (e) => {
+      const inp = e.target.closest('.proj-name');
+      if (inp) renameProject(inp.dataset.id, inp.value);
+    });
+  }
+  const nw = $('#projNew');
+  if (nw) nw.addEventListener('click', () => createProject('لوحة جديدة'));
+  const imp = $('#projImport');
+  if (imp) imp.addEventListener('click', () => { importAsProject = true; $('#fileInput').click(); });
+  const sn = $('#projSaveNow');
+  if (sn) sn.addEventListener('click', () => { saveActiveProject(); renderProjects(); toast('تم الحفظ / Saved'); });
 }
 
 </script>
