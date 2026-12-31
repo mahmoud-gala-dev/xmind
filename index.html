@@ -4310,12 +4310,12 @@ else boot();
       stepper('حجم الخط / Font size', 'fs-', 'fs+') +
       stepper('سماكة الخط / Stroke', 'sw-', 'sw+') +
       sep() +
-      '<div class="cgrid three">' +
-      shapeBtn('lock', '', 'lock', 'قفل') +
+      '<div class="cgrid">' +
+      shapeBtn('lock', '', 'lock', 'قفل العنصر') +
       shapeBtn('styleCopy', '', 'sliders-horizontal', 'نسخ التنسيق') +
       shapeBtn('stylePaste', '', 'highlighter', 'لصق التنسيق') +
-      '</div>' +
-      item('icon', 'sparkles', 'إضافة أيقونة هنا');
+      shapeBtn('icon', '', 'sparkles', 'إضافة أيقونة') +
+      '</div>';
     return html;
   }
 
