@@ -49,6 +49,8 @@ body{
 }
 .brand-mark{display:grid; place-items:center; width:26px; height:26px; border-radius:8px; background:var(--ink); color:#fff; font-size:15px}
 .brand-name{font-size:15px}
+.brand{cursor:pointer}
+.brand:hover{border-color:var(--line-strong)}
 .tools{
   display:flex; align-items:center; gap:2px; background:var(--card); border:1px solid var(--line);
   border-radius:16px; padding:6px; box-shadow:var(--shadow); overflow-x:auto; max-width:min(760px, 60vw);
@@ -179,6 +181,88 @@ label.muted{font-size:12px; color:var(--ink-soft)}
 .small{font-size:11px; margin-top:12px}
 .swatch-row{display:flex; gap:6px; align-items:center; flex-wrap:wrap}
 
+/* ---------- start screen ---------- */
+.start{
+  position:fixed; inset:0; z-index:80; display:flex; align-items:flex-start; justify-content:center;
+  padding:clamp(14px,4vh,48px) 16px; overflow:auto;
+  background:radial-gradient(1100px 560px at 50% -8%, #ffffff, #fbf9f4 62%);
+}
+.start[hidden]{display:none}
+.start-card{width:min(980px,100%); margin:auto}
+.start-head{text-align:center; margin-bottom:22px}
+.start-mark{
+  width:54px; height:54px; border-radius:16px; background:var(--ink); color:#fff; font-size:26px;
+  display:grid; place-items:center; margin:0 auto 12px; box-shadow:var(--shadow);
+}
+.start-title{font-size:clamp(21px,3.4vw,30px); margin:0 0 6px; font-weight:700; letter-spacing:.2px}
+.start-title span{font-size:13px; color:var(--ink-soft); font-weight:400; display:block; margin-top:4px}
+.start-sub{color:var(--ink-soft); font-size:13.5px; margin:0 auto; max-width:600px; line-height:1.7}
+.start-sub kbd{
+  background:#fff; border:1px solid var(--line-strong); border-bottom-width:2px; border-radius:6px;
+  padding:1px 6px; font-family:var(--ui); font-size:12px; color:var(--ink);
+}
+.start-grid{display:grid; grid-template-columns:repeat(auto-fit,minmax(190px,1fr)); gap:12px}
+.start-tile{
+  display:flex; align-items:flex-start; gap:11px; text-align:start; font-family:var(--ui); cursor:pointer;
+  background:var(--card); border:1px solid var(--line); border-radius:16px; padding:14px; color:var(--ink);
+  box-shadow:var(--shadow-sm); transition:transform .13s, box-shadow .13s, border-color .13s;
+}
+.start-tile:hover{transform:translateY(-2px); box-shadow:var(--shadow); border-color:var(--line-strong)}
+.start-tile[hidden]{display:none}
+.start-tile .ico{
+  flex:0 0 auto; width:36px; height:36px; border-radius:11px; display:grid; place-items:center;
+  background:var(--accent-soft); color:var(--accent);
+}
+.start-tile .ico svg{width:19px; height:19px}
+.start-tile .tx{display:flex; flex-direction:column; gap:3px; min-width:0}
+.start-tile b{font-size:13.5px; font-weight:700}
+.start-tile .en{font-size:11.5px; color:var(--ink-soft)}
+.start-tile .ds{font-size:11.5px; color:var(--ink-soft); line-height:1.55}
+.start-sec{font-size:12.5px; color:var(--ink-soft); margin:24px 0 10px; font-weight:700; letter-spacing:.2px}
+.start-tpls{display:grid; grid-template-columns:repeat(3,1fr); gap:10px}
+.start-tpl{
+  cursor:pointer; font-family:var(--ui); text-align:start; color:var(--ink); background:var(--card);
+  border:1px solid var(--line); border-radius:14px; padding:0; overflow:hidden; box-shadow:var(--shadow-sm);
+  transition:transform .13s, box-shadow .13s, border-color .13s;
+}
+.start-tpl:hover{transform:translateY(-2px); box-shadow:var(--shadow); border-color:var(--line-strong)}
+.start-tpl .prev{display:block; height:64px; border-bottom:1px solid var(--line); position:relative; background:#fff}
+.start-tpl .prev i{position:absolute; border:1.5px solid rgba(31,36,48,.45); border-radius:4px; background:rgba(47,111,235,.10)}
+.start-tpl .prev b{position:absolute; height:2px; background:rgba(31,36,48,.45); border-radius:2px}
+.start-tpl .nm{display:block; padding:8px 10px 2px; font-size:12.5px; font-weight:700}
+.start-tpl .en{display:block; padding:0 10px 9px; font-size:11px; color:var(--ink-soft)}
+.start-foot{display:flex; align-items:center; justify-content:center; gap:12px; flex-wrap:wrap; margin-top:22px}
+.start-foot .muted{font-size:11.5px}
+
+/* ---------- shape palette ---------- */
+.palette{position:fixed; inset:0; z-index:75; display:grid; place-items:center; padding:16px; background:rgba(28,25,20,.30); backdrop-filter:blur(3px)}
+.palette[hidden]{display:none}
+.palette-card{
+  background:var(--card); border-radius:20px; box-shadow:0 24px 70px rgba(20,17,12,.28);
+  width:min(680px,100%); max-height:88vh; overflow:auto; padding:16px;
+}
+.palette-head{display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:12px}
+.palette-head h2{font-size:16px; margin:0}
+.palette-head h2 span{font-size:11.5px; color:var(--ink-soft); font-weight:400; margin-inline-start:6px}
+.shape-grid{display:grid; grid-template-columns:repeat(auto-fill,minmax(132px,1fr)); gap:8px}
+.shape-tile{
+  display:flex; flex-direction:column; align-items:center; gap:6px; padding:11px 6px; cursor:pointer;
+  font-family:var(--ui); font-size:12px; color:var(--ink); background:#fff;
+  border:1px solid var(--line); border-radius:14px; transition:background .12s, border-color .12s, transform .12s;
+}
+.shape-tile:hover,.shape-tile:focus{background:var(--accent-soft); border-color:var(--accent); outline:none}
+.shape-tile.sel{background:var(--accent-soft); border-color:var(--accent); box-shadow:0 0 0 2px rgba(47,111,235,.18)}
+.shape-tile .thumb{height:32px; display:grid; place-items:center; color:var(--ink-soft)}
+.shape-tile .thumb svg{width:25px; height:25px}
+.shape-tile .nm{font-weight:600; line-height:1.35}
+.shape-tile .en{font-size:10.5px; color:var(--ink-soft)}
+.shape-tile .kbd{
+  font-size:10px; color:var(--ink-soft); border:1px solid var(--line-strong); border-radius:5px;
+  padding:0 4px; line-height:15px; margin-top:-2px;
+}
+.palette-foot{margin-top:12px; font-size:11.5px; color:var(--ink-soft); line-height:1.7}
+.palette-foot b{color:var(--ink)}
+
 /* ---------- inline editor ---------- */
 #editorHost{position:fixed; inset:0; pointer-events:none; z-index:30}
 #editorHost textarea{
@@ -200,6 +284,10 @@ label.muted{font-size:12px; color:var(--ink-soft)}
   .modal-card.wide{width:100%}
   .icon-grid{grid-template-columns:repeat(auto-fill,minmax(38px,1fr))}
   .zoombar{bottom:10px; inset-inline-start:10px}
+  .start-tpls{grid-template-columns:repeat(2,1fr)}
+  .start{padding:16px 12px}
+  .start-title{font-size:20px}
+  .shape-grid{grid-template-columns:repeat(auto-fill,minmax(96px,1fr))}
 }
 
 </style>
@@ -212,6 +300,7 @@ label.muted{font-size:12px; color:var(--ink-soft)}
     <div class="brand"><span class="brand-mark">✎</span><span class="brand-name">XMind</span></div>
     <div class="tools" id="tools"></div>
     <div class="top-actions">
+      <button class="icon-btn" id="startBtn" title="شاشة البداية / Start screen"></button>
       <button class="icon-btn" id="styleBtn" title="الأنماط / Styles"></button>
       <button class="icon-btn" id="undoBtn" title="تراجع / Undo (Ctrl+Z)"></button>
       <button class="icon-btn" id="redoBtn" title="إعادة / Redo (Ctrl+Y)"></button>
@@ -228,11 +317,55 @@ label.muted{font-size:12px; color:var(--ink-soft)}
     <button class="icon-btn sm" id="fitBtn" title="ملاءمة الشاشة / Fit to screen"></button>
   </div>
 
-  <div class="hint" id="hint">اسحب للرسم · دبل كليك للكتابة · مسافة + سحب للتحريك</div>
+  <div class="hint" id="hint">Tab لإضافة شكل · دبل كليك للكتابة · مسافة + سحب للتحريك</div>
   <div class="toast" id="toast"></div>
 </div>
 
 <div id="editorHost"></div>
+<div class="start" id="startScreen" hidden>
+  <div class="start-card">
+    <div class="start-head">
+      <div class="start-mark">✎</div>
+      <h1 class="start-title">XMind — سبورة الأفكار <span>Idea board</span></h1>
+      <p class="start-sub">ابدأ من نقطة واضحة: لوحة فاضية، أو قالب جاهز، أو افتح ملف. وجوّه اللوحة اضغط <kbd>Tab</kbd> تطلعلك قائمة أشكال جاهزة تختار منها الشكل بدل ما ترسمه بإيدك.</p>
+    </div>
+    <div class="start-grid">
+      <button class="start-tile" data-start="blank">
+        <span class="ico" data-ico="square-check"></span>
+        <span class="tx"><b>ابدأ لوحة فاضية</b><span class="en">Blank board</span><span class="ds">صفحة نضيفة تبدأ منها من الصفر.</span></span>
+      </button>
+      <button class="start-tile" data-start="demo">
+        <span class="ico" data-ico="sparkles"></span>
+        <span class="tx"><b>لوحة تجريبية</b><span class="en">Demo board</span><span class="ds">لوحة فيها كل المميزات تشوفها وتجربها.</span></span>
+      </button>
+      <button class="start-tile" data-start="open">
+        <span class="ico" data-ico="folder"></span>
+        <span class="tx"><b>افتح ملف لوحة</b><span class="en">Open a board file</span><span class="ds">افتح ملف JSON محفوظ عندك.</span></span>
+      </button>
+      <button class="start-tile" data-start="resume" id="startResume" hidden>
+        <span class="ico" data-ico="file-text"></span>
+        <span class="tx"><b>كمّل لوحتك</b><span class="en">Continue</span><span class="ds">افتح آخر لوحة كنت شغال عليها.</span></span>
+      </button>
+    </div>
+    <h2 class="start-sec">قوالب جاهزة / Templates</h2>
+    <div class="start-tpls" id="startTpls"></div>
+    <div class="start-foot">
+      <span class="muted">كل حاجة بتتحفظ تلقائي في المتصفح / Everything autosaves in this browser</span>
+      <button class="btn ghost sm" data-start="close" id="startBack" hidden>رجوع للوحة / Back to board</button>
+    </div>
+  </div>
+</div>
+
+<div class="palette" id="shapePalette" hidden>
+  <div class="palette-card">
+    <div class="palette-head">
+      <h2>أضف شكل <span>Add shape · Tab</span></h2>
+      <button class="icon-btn" data-pclose></button>
+    </div>
+    <div class="shape-grid" id="shapeGrid"></div>
+    <div class="palette-foot">اختار بالماوس، أو <b>← ↑ → ↓</b> و <b>Enter</b>، أو أرقام <b>1</b>–<b>9</b>. <b>Esc</b> يقفل القائمة.</div>
+  </div>
+</div>
 
 <div class="modal" id="iconModal" hidden>
   <div class="modal-card wide">
@@ -280,6 +413,7 @@ label.muted{font-size:12px; color:var(--ink-soft)}
       <button class="btn ghost" id="importJson">فتح JSON / Open JSON</button>
     </div>
     <div class="row wrap">
+      <button class="btn ghost" id="menuStart">شاشة البداية / Start screen</button>
       <button class="btn ghost" id="demoBtn">لوحة تجريبية / Demo board</button>
       <button class="btn danger" id="clearBtn">مسح الكل / Clear board</button>
     </div>
@@ -1230,6 +1364,7 @@ function drawMarquee() {
    ========================================================================= */
 
 var UI = { marquee: null };
+var lastPointerScreen = null;
 let drag = null;
 const pointers = new Map();
 let pinch = null;
@@ -1406,6 +1541,7 @@ canvas.addEventListener('pointerdown', (e) => {
 });
 
 canvas.addEventListener('pointermove', (e) => {
+  lastPointerScreen = { x: e.clientX, y: e.clientY, t: Date.now() };
   if (pointers.has(e.pointerId)) pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
   if (pinch && pointers.size >= 2) {
     const [a, b] = [...pointers.values()];
@@ -1836,6 +1972,16 @@ window.addEventListener('keydown', (e) => {
   if (editing) return;
   const tag = (e.target.tagName || '').toLowerCase();
   if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
+  if (paletteOpen) {
+    if (e.key === 'Escape') { e.preventDefault(); closePalette(); return; }
+    if (e.key === 'Tab') { e.preventDefault(); paletteMove(e.shiftKey ? -1 : 1); return; }
+    if (e.key === 'ArrowRight' || e.key === 'ArrowDown') { e.preventDefault(); paletteMove(1); return; }
+    if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') { e.preventDefault(); paletteMove(-1); return; }
+    if (e.key === 'Enter') { e.preventDefault(); insertShape(SHAPES[paletteIdx].id); return; }
+    if (/^[1-9]$/.test(e.key)) { const sp = SHAPES[Number(e.key) - 1]; if (sp) { e.preventDefault(); insertShape(sp.id); } return; }
+    return;
+  }
+  if (e.key === 'Tab' && !startOpen() && !anyModalOpen()) { e.preventDefault(); openPalette(); return; }
   const mod = e.ctrlKey || e.metaKey;
   if (e.code === 'Space') { S.spaceDown = true; canvas.style.cursor = 'grab'; e.preventDefault(); return; }
   if (mod && e.key.toLowerCase() === 'z') { e.preventDefault(); e.shiftKey ? History.doRedo() : History.doUndo(); return; }
@@ -1939,6 +2085,7 @@ function buildToolbar() {
   $('#undoBtn').innerHTML = svgIcon('undo-2');
   $('#redoBtn').innerHTML = svgIcon('redo-2');
   $('#menuBtn').innerHTML = svgIcon('sliders-horizontal');
+  $('#startBtn').innerHTML = svgIcon('compass');
   $('#styleBtn').innerHTML = svgIcon('droplet');
   $('#fitBtn').innerHTML = svgIcon('frame');
   $$('.modal .icon-btn[data-close]').forEach((b) => (b.innerHTML = svgIcon('x')));
@@ -2513,6 +2660,339 @@ function relayoutDemo() {
   bump(squiggle);
 }
 
+/* --------------------- start screen + add-shape menu -------------------- */
+const SHAPES = [
+  { id: 'rect', ar: 'مستطيل', en: 'Rectangle', icon: 'square' },
+  { id: 'ellipse', ar: 'دائرة', en: 'Ellipse', icon: 'circle' },
+  { id: 'diamond', ar: 'معين', en: 'Diamond', icon: 'diamond' },
+  { id: 'arrow', ar: 'سهم', en: 'Arrow', icon: 'arrow-up-right' },
+  { id: 'line', ar: 'خط', en: 'Line', icon: 'minus' },
+  { id: 'text', ar: 'نص', en: 'Text', icon: 'type' },
+  { id: 'table', ar: 'جدول', en: 'Table', icon: 'grid-2x2' },
+  { id: 'checklist', ar: 'قائمة', en: 'Checklist', icon: 'list-checks' },
+  { id: 'sticky', ar: 'ملاحظة لاصقة', en: 'Sticky note', icon: 'sticky-note' },
+  { id: 'icon', ar: 'أيقونة', en: 'Icon', icon: 'sparkles' },
+  { id: 'image', ar: 'صورة', en: 'Image', icon: 'frame' }
+];
+
+const TEMPLATES = [
+  { id: 'mindmap', ar: 'خريطة ذهنية', en: 'Mind map', prev: 'mind' },
+  { id: 'plan', ar: 'خطة مشروع', en: 'Project plan', prev: 'plan' },
+  { id: 'swot', ar: 'تحليل SWOT', en: 'SWOT', prev: 'quad' },
+  { id: 'meeting', ar: 'محضر اجتماع', en: 'Meeting notes', prev: 'notes' },
+  { id: 'kanban', ar: 'كانبان', en: 'Kanban', prev: 'cols' },
+  { id: 'todo', ar: 'قائمة مهام', en: 'To-do list', prev: 'list' }
+];
+
+let insertCascade = 0;
+let paletteOpen = false;
+let paletteIdx = 0;
+
+function startOpen() { const s = $('#startScreen'); return !!s && !s.hidden; }
+function anyModalOpen() { return $$('.modal').some((m) => !m.hidden); }
+
+function tplPreview(kind) {
+  const R = (l, t, w, h) => `<i style="left:${l}%;top:${t}%;width:${w}%;height:${h}%"></i>`;
+  const L = (l, t, w) => `<b style="left:${l}%;top:${t}%;width:${w}%"></b>`;
+  if (kind === 'mind') return R(37, 38, 26, 22) + R(6, 8, 24, 17) + R(70, 8, 24, 17) + R(6, 72, 24, 17) + R(70, 72, 24, 17) + L(31, 46, 8) + L(63, 46, 8);
+  if (kind === 'plan') return R(6, 10, 46, 80) + L(60, 18, 34) + L(60, 34, 34) + L(60, 50, 34) + L(60, 66, 22);
+  if (kind === 'quad') return R(6, 8, 42, 40) + R(52, 8, 42, 40) + R(6, 52, 42, 40) + R(52, 52, 42, 40);
+  if (kind === 'notes') return R(6, 8, 88, 12) + R(6, 26, 52, 64) + L(62, 30, 32) + L(62, 44, 32) + L(62, 58, 32);
+  if (kind === 'cols') return R(4, 12, 28, 78) + R(36, 12, 28, 78) + R(68, 12, 28, 78);
+  return R(8, 10, 84, 78) + L(16, 24, 10) + L(32, 22, 52) + L(16, 44, 10) + L(32, 42, 52) + L(16, 64, 10) + L(32, 62, 44);
+}
+
+function spot(w, h) {
+  let p = null;
+  const lp = lastPointerScreen;
+  if (lp && Date.now() - lp.t < 4000 && lp.x > 8 && lp.y > 8 && lp.x < VW - 8 && lp.y < VH - 8) p = screenToWorld(lp.x, lp.y);
+  if (!p) p = screenToWorld(VW / 2, VH / 2);
+  const k = insertCascade++ % 5;
+  return { x: Math.round(p.x - w / 2 + k * 16), y: Math.round(p.y - h / 2 + k * 16) };
+}
+
+function addText(text, x, y, o) {
+  o = o || {};
+  const t = makeText(0, 0, text);
+  t.fontFamily = o.font || 'Aref Ruqaa';
+  t.fontSize = o.size || 24;
+  t.fontWeight = o.weight || 400;
+  t.stroke = o.color || S.ink;
+  t.fill = 'transparent';
+  t.maxW = o.maxW || 640;
+  t.textAlign = o.align || 'center';
+  layoutText(t);
+  if (o.cx !== undefined) t.x = o.cx - t.w / 2; else t.x = x;
+  if (o.cy !== undefined) t.y = o.cy - t.h / 2; else t.y = y;
+  S.elements.push(t);
+  return t;
+}
+
+function addBox(label, x, y, w, h, fill, o) {
+  o = o || {};
+  const r = makeShape('rect', x, y, w, h);
+  if (fill) { r.fill = fill; r.fillStyle = o.fillStyle || 'hachure'; }
+  S.elements.push(r);
+  if (label) {
+    const t = makeText(0, 0, label);
+    t.fontFamily = o.font || 'Aref Ruqaa';
+    t.fontSize = o.size || 24;
+    t.fontWeight = o.weight || 400;
+    t.maxW = Math.max(110, w - 30);
+    layoutText(t);
+    t.x = x + (w - t.w) / 2;
+    t.y = y + (h - t.h) / 2;
+    S.elements.push(t);
+  }
+  return r;
+}
+
+function addNote(x, y, w, h, label, fill) {
+  const note = makeShape('rect', x, y, w, h);
+  note.fill = fill || '#ffec99';
+  note.fillStyle = 'solid';
+  S.elements.push(note);
+  const t = addText(label, 0, 0, { size: 21, maxW: w - 34 });
+  t.x = x + (w - t.w) / 2;
+  t.y = y + 18;
+  return note;
+}
+
+function addArrow(x1, y1, x2, y2) {
+  const el = makeLine(x1, y1, x2, y2, true);
+  el.stroke = S.ink;
+  S.elements.push(el);
+  return el;
+}
+
+function buildTemplate(id) {
+  History.push();
+  S.elements = [];
+  S.selection = [];
+  S.bg = 'paper'; S.bgColor = null; S.bgImage = null; S.ink = '#1f2430';
+
+  if (id === 'mindmap') {
+    addText('خريطة ذهنية / Mind map', 0, -430, { size: 34, weight: 700, cx: 0 });
+    addBox('الفكرة / Idea', -150, -70, 300, 140, '#ffec99', { size: 28, weight: 700 });
+    const br = [
+      ['مين العميل؟ / Who', -660, -260, 300, 100, '#a5d8ff'],
+      ['إيه المشكلة؟ / Why', 360, -260, 300, 100, '#b2f2bb'],
+      ['إزاي ننفّذ؟ / How', -660, 160, 300, 100, '#d0bfff'],
+      ['النتيجة / Result', 360, 160, 300, 100, '#ffd8a8']
+    ];
+    for (const b of br) {
+      addBox(b[0], b[1], b[2], b[3], b[4], b[5], { size: 21 });
+      const left = b[1] < 0;
+      addArrow(left ? b[1] + b[3] : b[1], b[2] + b[4] / 2, left ? -150 : 150, b[2] < 0 ? -30 : 30);
+    }
+  } else if (id === 'plan') {
+    addText('خطة مشروع / Project plan', 0, -420, { size: 34, weight: 700, cx: 40 });
+    const tb = makeTable(-520, -300, 660, 300, 4, 3);
+    tb.fontSize = 17; tb.fontFamily = 'Aref Ruqaa'; tb.rtl = true;
+    tb.cells = [['المهمة / Task', 'المسؤول', 'الحالة'], ['', '', ''], ['', '', ''], ['', '', '']];
+    bump(tb); S.elements.push(tb);
+    addText('قائمة التنفيذ / Checklist', 0, -300, { size: 20, weight: 700, cx: 400 });
+    const cl = makeChecklist(200, -250);
+    cl.w = 400; cl.fontSize = 22; cl.fontFamily = 'Aref Ruqaa';
+    cl.items = [
+      { text: 'تحديد النطاق / Scope', checked: true },
+      { text: 'تنفيذ المرحلة الأولى / Phase 1', checked: false },
+      { text: 'مراجعة وتسليم / Review & ship', checked: false }
+    ];
+    bump(cl); S.elements.push(cl);
+  } else if (id === 'swot') {
+    addText('تحليل SWOT', 0, -420, { size: 34, weight: 700, cx: 0 });
+    addBox('قوة / Strengths', -420, -300, 400, 240, '#b2f2bb', { size: 26, weight: 700 });
+    addBox('ضعف / Weaknesses', 20, -300, 400, 240, '#ffc9c9', { size: 26, weight: 700 });
+    addBox('فرص / Opportunities', -420, 0, 400, 240, '#a5d8ff', { size: 26, weight: 700 });
+    addBox('تهديدات / Threats', 20, 0, 400, 240, '#ffd8a8', { size: 26, weight: 700 });
+  } else if (id === 'meeting') {
+    addText('محضر اجتماع / Meeting notes', 0, -420, { size: 32, weight: 700, cx: 0 });
+    addText('التاريخ: ____      الحاضرون: ____', 0, -345, { size: 19, color: '#5c6270', cx: 0 });
+    const tb = makeTable(-560, -270, 700, 250, 3, 2);
+    tb.fontSize = 17; tb.fontFamily = 'Aref Ruqaa'; tb.rtl = true;
+    tb.cells = [['البند / Topic', 'القرار / Decision'], ['', ''], ['', '']];
+    bump(tb); S.elements.push(tb);
+    addText('مهام المتابعة / Follow-ups', 0, 20, { size: 20, weight: 700, cx: -330 });
+    const cl = makeChecklist(-560, 70);
+    cl.w = 460; cl.fontSize = 22; cl.fontFamily = 'Aref Ruqaa';
+    cl.items = [
+      { text: 'مين بيعمل إيه؟ / Owner', checked: false },
+      { text: 'الموعد النهائي / Due date', checked: false }
+    ];
+    bump(cl); S.elements.push(cl);
+    addNote(190, 20, 370, 230, 'ملاحظات / Notes', '#ffec99');
+  } else if (id === 'kanban') {
+    addText('كانبان / Kanban', 0, -420, { size: 32, weight: 700, cx: -20 });
+    const cols = [['مطلوب / To do', -600, '#e9ecef'], ['جاري / Doing', -200, '#a5d8ff'], ['تم / Done', 200, '#b2f2bb']];
+    for (const c of cols) {
+      const r = makeShape('rect', c[1], -320, 360, 520);
+      r.fill = c[2]; r.fillStyle = 'solid';
+      S.elements.push(r);
+      addText(c[0], 0, -300, { size: 22, weight: 700, cx: c[1] + 180 });
+      addNote(c[1] + 20, -250, 320, 130, 'مهمة / Task', '#ffffff');
+      addNote(c[1] + 20, -100, 320, 130, 'مهمة / Task', '#ffffff');
+    }
+  } else if (id === 'todo') {
+    addText('قائمة مهام / To-do list', 0, -400, { size: 32, weight: 700, cx: 30 });
+    const cl = makeChecklist(-460, -300);
+    cl.w = 520; cl.fontSize = 24; cl.fontFamily = 'Aref Ruqaa';
+    cl.items = [
+      { text: 'المهمة الأولى / First task', checked: false },
+      { text: 'المهمة التانية / Second task', checked: false },
+      { text: 'المهمة التالتة / Third task', checked: false },
+      { text: 'المهمة الرابعة / Fourth task', checked: false }
+    ];
+    bump(cl); S.elements.push(cl);
+    addNote(180, -300, 340, 300, 'ملاحظة / Note', '#ffec99');
+  }
+
+  S.selection = [];
+  fitToScreen();
+  closePalette();
+  hideStart();
+  setTool('select');
+  afterChange(true);
+  const t = TEMPLATES.find((x) => x.id === id);
+  toast('قالب جاهز: ' + (t ? t.ar : '') + ' / Template');
+}
+
+function buildStartTemplates() {
+  const box = $('#startTpls');
+  if (!box || box.dataset.built) return;
+  box.dataset.built = '1';
+  box.innerHTML = TEMPLATES.map((t) => '<button class="start-tpl" data-tpl="' + t.id + '">' +
+    '<span class="prev">' + tplPreview(t.prev) + '</span>' +
+    '<span class="nm">' + t.ar + '</span><span class="en">' + t.en + '</span></button>').join('');
+}
+
+function fillStartIcons() {
+  $$('#startScreen [data-ico]').forEach((s) => { s.innerHTML = svgIcon(s.dataset.ico); });
+}
+
+function showStart() {
+  buildStartTemplates();
+  fillStartIcons();
+  closePalette();
+  const has = S.elements.length > 0;
+  const resume = $('#startResume'), back = $('#startBack');
+  if (resume) resume.hidden = !has;
+  if (back) back.hidden = !has;
+  $('#startScreen').hidden = false;
+  hideHintSoon();
+}
+
+function hideStart() { $('#startScreen').hidden = true; }
+
+function startAction(kind) {
+  if (kind === 'close') { hideStart(); refreshProps(); requestRender(); return; }
+  if (kind === 'resume') { hideStart(); refreshProps(); requestRender(); return; }
+  if (kind === 'demo') { hideStart(); demoBoard(); toast('لوحة تجريبية / Demo board'); return; }
+  if (kind === 'open') { $('#fileInput').click(); return; }
+  if (kind === 'blank') {
+    History.push();
+    S.elements = []; S.selection = []; S.bgImage = null; S.bg = 'paper'; S.bgColor = null;
+    resetZoom();
+    hideStart();
+    afterChange(true);
+    toast('لوحة فاضية — اضغط Tab لإضافة شكل / Blank board');
+  }
+}
+
+function buildShapeGrid() {
+  const grid = $('#shapeGrid');
+  if (!grid || grid.dataset.built) return;
+  grid.dataset.built = '1';
+  grid.innerHTML = SHAPES.map((s, i) => '<button class="shape-tile" data-shape="' + s.id + '" title="' + s.ar + ' / ' + s.en + '">' +
+    '<span class="thumb">' + svgIcon(s.icon) + '</span>' +
+    '<span class="nm">' + s.ar + '</span><span class="en">' + s.en + '</span>' +
+    (i < 9 ? '<span class="kbd">' + (i + 1) + '</span>' : '') + '</button>').join('');
+}
+
+function syncPaletteSel() {
+  const tiles = $$('#shapeGrid .shape-tile');
+  tiles.forEach((t, i) => t.classList.toggle('sel', i === paletteIdx));
+  if (tiles[paletteIdx]) tiles[paletteIdx].focus({ preventScroll: true });
+}
+
+function paletteMove(d) {
+  const n = SHAPES.length;
+  paletteIdx = (paletteIdx + d + n) % n;
+  syncPaletteSel();
+}
+
+function openPalette() {
+  buildShapeGrid();
+  const p = $('#shapePalette');
+  if (!p) return;
+  if (!p.hidden) { closePalette(); return; }
+  p.hidden = false;
+  paletteOpen = true;
+  paletteIdx = 0;
+  syncPaletteSel();
+  hideHintSoon();
+}
+
+function closePalette() {
+  const p = $('#shapePalette');
+  if (p) p.hidden = true;
+  paletteOpen = false;
+}
+
+function insertShape(id) {
+  closePalette();
+  if (id === 'icon') { setTool('icon'); openIconModal(); return; }
+  if (id === 'image') { $('#imageInput').click(); return; }
+  History.push();
+  let els = [];
+  if (id === 'text') {
+    const p = spot(320, 70);
+    createTextAt({ x: p.x + 160, y: p.y + 35 }, '');
+    toast('اكتب النص / Type your text');
+    return;
+  }
+  if (id === 'rect' || id === 'ellipse' || id === 'diamond') {
+    const w = id === 'ellipse' ? 220 : 260;
+    const h = id === 'diamond' ? 180 : 160;
+    const p = spot(w, h);
+    els = [makeShape(id, p.x, p.y, w, h)];
+  } else if (id === 'arrow' || id === 'line') {
+    const len = 280;
+    const p = spot(len, 40);
+    els = [makeLine(p.x, p.y + 20, p.x + len, p.y + 20, id === 'arrow')];
+  } else if (id === 'table') {
+    const p = spot(480, 250);
+    const tb = makeTable(p.x, p.y, 480, 250, 3, 3);
+    tb.fontSize = 17; tb.fontFamily = 'Aref Ruqaa'; tb.rtl = true;
+    els = [tb];
+  } else if (id === 'checklist') {
+    const p = spot(380, 160);
+    const cl = makeChecklist(p.x, p.y);
+    cl.w = 380; cl.fontFamily = 'Aref Ruqaa'; cl.fontSize = 22;
+    cl.items = [
+      { text: 'بند جديد / New item', checked: false },
+      { text: 'بند تاني / Second item', checked: false },
+      { text: 'بند تالت / Third item', checked: false }
+    ];
+    els = [cl];
+  } else if (id === 'sticky') {
+    const p = spot(280, 220);
+    const note = makeShape('rect', p.x, p.y, 280, 220);
+    note.fill = '#ffec99'; note.fillStyle = 'solid';
+    const t = makeText(0, 0, 'ملاحظة / Note');
+    t.fontFamily = 'Aref Ruqaa'; t.fontSize = 22; t.maxW = 240;
+    layoutText(t);
+    t.x = p.x + (280 - t.w) / 2; t.y = p.y + 24;
+    els = [note, t];
+  }
+  for (const el of els) S.elements.push(el);
+  S.selection = els.map((e) => e.id);
+  setTool('select');
+  afterChange(true);
+  const s = SHAPES.find((x) => x.id === id);
+  toast('تمت الإضافة: ' + (s ? s.ar : '') + ' / Added');
+}
+
 /* -------------------------------- wiring ------------------------------- */
 function wireUI() {
   buildToolbar();
@@ -2531,6 +3011,23 @@ function wireUI() {
   $('#zoomOut').addEventListener('click', () => zoomAt(VW / 2, VH / 2, 1 / 1.2));
   $('#zoomVal').addEventListener('click', resetZoom);
   $('#fitBtn').addEventListener('click', fitToScreen);
+
+  $('#startScreen').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-start]');
+    if (b) startAction(b.dataset.start);
+  });
+  $('#startTpls').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-tpl]');
+    if (b) buildTemplate(b.dataset.tpl);
+  });
+  $('#shapePalette').addEventListener('click', (e) => {
+    if (e.target === $('#shapePalette') || e.target.closest('[data-pclose]')) { closePalette(); return; }
+    const b = e.target.closest('[data-shape]');
+    if (b) insertShape(b.dataset.shape);
+  });
+  $('#startBtn').addEventListener('click', () => showStart());
+  $('.brand').addEventListener('click', () => showStart());
+  $('#menuStart').addEventListener('click', () => { closeModals(); showStart(); });
 
   $$('.modal').forEach((m) => {
     m.addEventListener('click', (e) => { if (e.target === m) closeModals(); });
@@ -2576,7 +3073,7 @@ function wireUI() {
   $('#exportPng').addEventListener('click', exportPNG);
   $('#exportJson').addEventListener('click', exportJSON);
   $('#importJson').addEventListener('click', () => $('#fileInput').click());
-  $('#fileInput').addEventListener('change', (e) => { if (e.target.files[0]) importJSON(e.target.files[0]); e.target.value = ''; });
+  $('#fileInput').addEventListener('change', (e) => { if (e.target.files[0]) { importJSON(e.target.files[0]); hideStart(); } e.target.value = ''; });
   $('#demoBtn').addEventListener('click', () => { demoBoard(); closeModals(); toast('لوحة تجريبية / Demo board'); });
   $('#clearBtn').addEventListener('click', () => {
     History.push();
@@ -2588,7 +3085,8 @@ function wireUI() {
     ['V', 'تحديد'], ['H', 'تحريك'], ['P', 'قلم'], ['R', 'مستطيل'], ['D', 'معين'],
     ['O', 'دائرة'], ['A', 'سهم'], ['L', 'خط'], ['T', 'كتابة'], ['B', 'جدول'],
     ['C', 'قائمة'], ['I', 'أيقونات'], ['Ctrl+Z', 'تراجع'], ['Ctrl+Y', 'إعادة'],
-    ['Ctrl+D', 'تكرار'], ['Del', 'حذف'], ['Space', 'تحريك اللوحة'], ['Ctrl+Wheel', 'تكبير']
+    ['Tab', 'إضافة شكل'], ['1–9', 'اختيار سريع'], ['Ctrl+D', 'تكرار'], ['Del', 'حذف'],
+    ['Space', 'تحريك اللوحة'], ['Ctrl+Wheel', 'تكبير']
   ].map(([k, v]) => `<div><b>${k}</b> — ${v}</div>`).join('');
 
   // paste image
@@ -2624,8 +3122,7 @@ function boot() {
   resizeCanvas();
   wireUI();
   const had = loadSaved();
-  if (!had) demoBoard();
-  else { S.selection = []; refreshProps(); requestRender(); }
+  if (had) { S.selection = []; refreshProps(); requestRender(); }
 
   const ready = (document.fonts && document.fonts.ready) ? document.fonts.ready : Promise.resolve();
   ready.then(() => {
@@ -2636,6 +3133,7 @@ function boot() {
   }).catch(() => {});
   document.fonts && document.fonts.addEventListener && document.fonts.addEventListener('loadingdone', () => requestRender());
 
+  if (!had) showStart();
   setTimeout(() => { const h = $('#hint'); if (h) h.classList.add('hide'); }, 9000);
 }
 
