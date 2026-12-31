@@ -2707,8 +2707,8 @@ function spot(w, h) {
   const lp = lastPointerScreen;
   if (lp && Date.now() - lp.t < 4000 && lp.x > 8 && lp.y > 8 && lp.x < VW - 8 && lp.y < VH - 8) p = screenToWorld(lp.x, lp.y);
   if (!p) p = screenToWorld(VW / 2, VH / 2);
-  const k = insertCascade++ % 5;
-  return { x: Math.round(p.x - w / 2 + k * 16), y: Math.round(p.y - h / 2 + k * 16) };
+  const k = insertCascade++ % 6;
+  return { x: Math.round(p.x - w / 2 + k * 34), y: Math.round(p.y - h / 2 + k * 34) };
 }
 
 function addText(text, x, y, o) {
