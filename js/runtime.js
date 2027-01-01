@@ -1,0 +1,32 @@
+/* runtime.js — القيم المشتركة القابلة للتغيير بين الموديولات
+   ES modules بتسمح بالقراءة فقط للقيم المستوردة، فأي حالة بتتغيّر من أكتر من
+   موديول (أو دالة بتتعمل patch من موديول تاني) بتعيش هنا في كائن RT واحد. */
+export const RT = {
+  importAsProject: null,
+  bgImageSrc: null,
+  bgImageEl: null,
+  drag: null,
+  bmTab: 'gen',
+  editing: null,
+  afterChange: null,
+  saveActiveProject: null,
+  renderProjects: null,
+  startAction: null,
+  layoutChecklist: null,
+  drawChecklistText: null,
+  checkboxHit: null,
+  checklistItemAt: null,
+  startTextEdit: null,
+  drawSelection: null,
+  drawLockBadge: null,
+  updateNodeAddBtn: null,
+  editChecklistItem: null,
+  linkPathPoints: null,
+  linkWavePoints: null,
+  lastPropPush: null,
+  panelClosed: null,
+  saveTimer: null,
+  insertCascade: null,
+  paletteIdx: null,
+  paletteOpen: null,
+};
