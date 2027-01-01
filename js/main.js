@@ -70,6 +70,7 @@ import './features-3.js';
 import './features-4.js';
 import './features-5.js';
 import './features-6.js';
+import './features-7.js';
 import './debug.js';
 import './boot.js';
 import './brainstorm/app.js';
