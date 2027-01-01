@@ -1,0 +1,246 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#fbf9f4">
+<title>XMind — سبورة الأفكار</title>
+<meta name="description" content="XMind — سبورة أفكار مرسومة باليد: خطوط عربية وإنجليزية بخط اليد، أسهم وجداول وقوائم مرسومة، مكتبة أيقونات، وخلفيات قابلة للتغيير.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231f2430'/%3E%3Cpath d='M9 23l1.6-5.2L20.4 8 24 11.6 14.2 21.4z' fill='none' stroke='%23fff' stroke-width='2' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&family=Caveat:wght@400;700&family=Patrick+Hand&family=Architects+Daughter&family=Gloria+Hallelujah&family=Aref+Ruqaa:wght@400;700&family=Alkalami&family=Noto+Nastaliq+Urdu:wght@400;700&family=Marhey:wght@300..700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/base.css">
+<link rel="stylesheet" href="css/topbar.css">
+<link rel="stylesheet" href="css/panels.css">
+<link rel="stylesheet" href="css/zoom.css">
+<link rel="stylesheet" href="css/modals.css">
+<link rel="stylesheet" href="css/extras.css">
+<link rel="stylesheet" href="css/projects.css">
+<link rel="stylesheet" href="css/start.css">
+<link rel="stylesheet" href="css/palette.css">
+<link rel="stylesheet" href="css/editor.css">
+<link rel="stylesheet" href="css/menu.css">
+<link rel="stylesheet" href="css/brainstorm.css">
+<link rel="stylesheet" href="css/responsive.css">
+<link rel="stylesheet" href="css/print.css">
+</head>
+<body>
+<canvas id="board"></canvas>
+
+<div class="hud">
+  <div class="topbar">
+    <div class="brand"><span class="brand-mark">✎</span><span class="brand-name">XMind</span></div>
+    <button class="proj-btn" id="projBtn" title="المشاريع / Projects"><span class="proj-dot">▦</span><span id="projName">لوحتي</span></button>
+    <div class="tools" id="tools"></div>
+    <div class="top-actions">
+      <button class="icon-btn" id="startBtn" title="شاشة البداية / Start screen"></button>
+      <button class="icon-btn" id="styleBtn" title="الأنماط / Styles"></button>
+      <button class="icon-btn" id="undoBtn" title="تراجع / Undo (Ctrl+Z)"></button>
+      <button class="icon-btn" id="redoBtn" title="إعادة / Redo (Ctrl+Y)"></button>
+      <button class="icon-btn" id="menuBtn" title="القائمة / Menu"></button>
+    </div>
+  </div>
+
+  <aside class="panel" id="props"></aside>
+
+  <div class="zoombar">
+    <button class="icon-btn sm" id="zoomOut" title="تصغير / Zoom out (Ctrl -)">−</button>
+    <button class="zoom-val" id="zoomVal" title="مستويات التكبير / Zoom levels">100%</button>
+    <button class="icon-btn sm" id="zoomIn" title="تكبير / Zoom in (Ctrl +)">+</button>
+    <button class="icon-btn sm" id="fitBtn" title="ملاءمة الشاشة / Fit to screen"></button>
+  </div>
+  <div class="zoom-pop" id="zoomPop" hidden>
+    <button data-zoom="0.25">25%</button>
+    <button data-zoom="0.5">50%</button>
+    <button data-zoom="0.75">75%</button>
+    <button data-zoom="1">100%</button>
+    <button data-zoom="1.5">150%</button>
+    <button data-zoom="2">200%</button>
+    <button data-zoom="4">400%</button>
+    <button data-zoom="reset">إعادة ضبط</button>
+    <button data-zoom="fit">ملاءمة الشاشة</button>
+  </div>
+
+  <div class="hint" id="hint">Tab لإضافة شكل · دبل كليك للكتابة · كليك يمين للقائمة · مسافة + سحب للتحريك</div>
+  <div class="toast" id="toast"></div>
+</div>
+
+<div id="editorHost"></div>
+<div class="ctx" id="ctxMenu" role="menu" aria-label="قائمة السياق" hidden></div>
+<div class="start" id="startScreen" hidden>
+  <div class="start-card">
+    <div class="start-head">
+      <div class="start-mark">✎</div>
+      <h1 class="start-title">XMind — سبورة الأفكار <span>Idea board</span></h1>
+      <p class="start-sub">ابدأ من نقطة واضحة: لوحة فاضية، أو قالب جاهز، أو افتح ملف. وجوّه اللوحة اضغط <kbd>Tab</kbd> تطلعلك قائمة أشكال جاهزة تختار منها الشكل بدل ما ترسمه بإيدك.</p>
+    </div>
+    <div class="start-grid">
+      <button class="start-tile" data-start="blank">
+        <span class="ico" data-ico="square-check"></span>
+        <span class="tx"><b>ابدأ لوحة فاضية</b><span class="en">Blank board</span><span class="ds">صفحة نضيفة تبدأ منها من الصفر.</span></span>
+      </button>
+      <button class="start-tile" data-start="demo">
+        <span class="ico" data-ico="sparkles"></span>
+        <span class="tx"><b>لوحة تجريبية</b><span class="en">Demo board</span><span class="ds">لوحة فيها كل المميزات تشوفها وتجربها.</span></span>
+      </button>
+      <button class="start-tile" data-start="open">
+        <span class="ico" data-ico="folder"></span>
+        <span class="tx"><b>افتح ملف لوحة</b><span class="en">Open a board file</span><span class="ds">افتح ملف JSON محفوظ عندك.</span></span>
+      </button>
+      <button class="start-tile" data-start="prompt">
+        <span class="ico" data-ico="book-open"></span>
+        <span class="tx"><b>اشرح مشروع برمجي</b><span class="en">Analyze a project</span><span class="ds">برومبت جاهز يفحص أي مشروع ويجيب شرح عربي تستورده خريطة.</span></span>
+      </button>
+      <button class="start-tile" data-start="resume" id="startResume" hidden>
+        <span class="ico" data-ico="file-text"></span>
+        <span class="tx"><b>كمّل لوحتك</b><span class="en">Continue</span><span class="ds">افتح آخر لوحة كنت شغال عليها.</span></span>
+      </button>
+    </div>
+    <h2 class="start-sec">قوالب جاهزة / Templates</h2>
+    <div class="start-tpls" id="startTpls"></div>
+    <div class="start-foot">
+      <span class="muted">كل حاجة بتتحفظ تلقائي في المتصفح / Everything autosaves in this browser</span>
+      <button class="btn ghost sm" data-start="close" id="startBack" hidden>رجوع للوحة / Back to board</button>
+    </div>
+  </div>
+</div>
+
+<div class="palette" id="shapePalette" hidden>
+  <div class="palette-card">
+    <div class="palette-head">
+      <h2>أضف شكل <span>Add shape · Tab</span></h2>
+      <button class="icon-btn" data-pclose></button>
+    </div>
+    <div class="shape-grid" id="shapeGrid"></div>
+    <div class="palette-foot">اختار بالماوس، أو <b>← ↑ → ↓</b> و <b>Enter</b>، أو أرقام <b>1</b>–<b>9</b>. <b>Esc</b> يقفل القائمة.</div>
+  </div>
+</div>
+
+<div class="modal" id="iconModal" hidden>
+  <div class="modal-card wide">
+    <div class="modal-head">
+      <h2>مكتبة الأيقونات <span>Icon library</span></h2>
+      <button class="icon-btn" data-close></button>
+    </div>
+    <div class="icon-bar">
+      <input id="iconSearch" class="search" placeholder="ابحث… / Search icons">
+      <div class="cats" id="iconCats"></div>
+    </div>
+    <div class="icon-grid" id="iconGrid"></div>
+    <div class="modal-foot">
+      <button class="btn ghost" id="customSvgBtn">SVG مخصص / Custom SVG</button>
+      <button class="btn ghost" id="imageBtn">صورة / Image</button>
+      <span class="muted" id="iconCount"></span>
+    </div>
+  </div>
+</div>
+
+<div class="modal" id="svgModal" hidden>
+  <div class="modal-card">
+    <div class="modal-head"><h2>SVG مخصص <span>Custom SVG</span></h2><button class="icon-btn" data-close></button></div>
+    <textarea id="svgInput" class="ta" placeholder="&lt;svg viewBox=&quot;0 0 24 24&quot;&gt;…&lt;/svg&gt;"></textarea>
+    <div class="modal-foot"><button class="btn" id="svgAdd">إضافة / Add</button></div>
+  </div>
+</div>
+
+<div class="modal" id="menuModal" hidden>
+  <div class="modal-card">
+    <div class="modal-head"><h2>القائمة <span>Menu</span></h2><button class="icon-btn" data-close></button></div>
+
+    <h3 class="sec">الخلفية / Background</h3>
+    <div class="bg-grid" id="bgGrid"></div>
+    <div class="row">
+      <label class="muted">لون مخصص / Custom color</label>
+      <input type="color" id="bgColor" value="#fbf9f4">
+      <button class="btn ghost sm" id="bgImageBtn">صورة خلفية / Background image</button>
+    </div>
+
+    <h3 class="sec">المشاريع / Projects</h3>
+    <div class="row wrap">
+      <button class="btn ghost" id="menuProjects">قائمة المشاريع / Projects list</button>
+    </div>
+    <h3 class="sec">الحفظ والتصدير / Save &amp; export</h3>
+    <div class="row wrap">
+      <button class="btn ghost" id="exportPng">تصدير صورة كاملة PNG / Full board PNG</button>
+      <button class="btn ghost" id="exportJson">حفظ JSON / Save JSON</button>
+    </div>
+    <div class="row wrap">
+      <button class="btn ghost" id="importJson">استيراد JSON من ملف / Import JSON file</button>
+      <button class="btn ghost" id="pasteJsonBtn">استيراد JSON باللصق / Paste JSON</button>
+    </div>
+    <h3 class="sec">فحص مشروع برمجي / Analyze a project</h3>
+    <div class="row wrap">
+      <button class="btn ghost" id="promptBtn">برومبت فحص المشروع + استيراد الشرح / Project prompt</button>
+    </div>
+    <div class="row wrap">
+      <button class="btn ghost" id="menuStart">شاشة البداية / Start screen</button>
+      <button class="btn ghost" id="demoBtn">لوحة تجريبية / Demo board</button>
+      <button class="btn danger" id="clearBtn">مسح الكل / Clear board</button>
+    </div>
+
+    <h3 class="sec">اختصارات / Shortcuts</h3>
+    <div class="keys" id="keysList"></div>
+    <p class="muted small">كل شيء يُحفظ تلقائياً على جهازك. / Everything autosaves in this browser.</p>
+  </div>
+</div>
+
+
+<div class="modal" id="projectsModal" hidden>
+  <div class="modal-card wide">
+    <div class="modal-head"><h2>المشاريع <span>Projects</span></h2><button class="icon-btn" data-close></button></div>
+    <p class="hintline">كل مشروع لوحة مستقلة محفوظة على جهازك. غيّر الاسم من نفس الخانة، واضغط «فتح» للتبديل. الحفظ تلقائي، و«تصدير» بياخد نسخة JSON من المشروع لوحده.</p>
+    <div class="proj-list" id="projList"></div>
+    <div class="modal-foot">
+      <button class="btn" id="projNew">+ مشروع جديد</button>
+      <button class="btn ghost" id="projImport">استيراد مشروع من ملف</button>
+      <button class="btn ghost" id="projSaveNow">حفظ الآن</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal" id="jsonModal" hidden>
+  <div class="modal-card wide">
+    <div class="modal-head"><h2>استيراد JSON <span>Import JSON</span></h2><button class="icon-btn" data-close></button></div>
+    <p class="hintline">الصق هنا: ملف لوحة محفوظ، أو نتيجة برومبت فحص المشروع (xmind-explainer/v1)، أو مصفوفة عناصر. لو الصيغة شرح مشروع، البرنامج بيبني لوحدة خريطة ذهنية + أقسام شرح + جداول.</p>
+    <textarea id="jsonInput" class="ta code" placeholder='{ "elements": [ … ] }   أو   { "format": "xmind-explainer/v1", "project": "…", "tree": { … } }'></textarea>
+    <div class="row wrap" style="margin-top:10px">
+      <span class="muted">الطريقة / Mode</span>
+      <button class="chip sel" data-mode="replace">استبدال اللوحة / Replace</button>
+      <button class="chip" data-mode="merge">إضافة للوحة / Merge</button>
+    </div>
+    <div class="modal-foot">
+      <button class="btn" id="jsonImportGo">استيراد / Import</button>
+      <button class="btn ghost" id="jsonFileBtn">من ملف / From file</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal" id="promptModal" hidden>
+  <div class="modal-card wide2">
+    <div class="modal-head"><h2>برومبت فحص مشروع برمجي <span>Project-analysis prompt</span></h2><button class="icon-btn" data-close></button></div>
+    <p class="hintline">البرومبت ده يخلي أي مساعد ذكاء اصطناعي يفحص المشروع كله ويرجع شرح كامل بالعربي بصيغة JSON. خد الـ JSON الناتج والصقه في «استيراد JSON باللصق»، والبرنامج يحوّله خريطة ذهنية وشرح على اللوحة.</p>
+    <ol class="steps">
+      <li>افتح مشروعك في <b>Cursor</b> أو <b>Claude</b> أو <b>ChatGPT</b> (أو أي مساعد بيقرا الملفات).</li>
+      <li>انسخ البرومبت ده والصقه، وخلي المساعد يقرا ملفات المشروع.</li>
+      <li>خد رد المساعد (JSON بس) → اضغط <b>استيراد النتيجة</b> والصقه.</li>
+    </ol>
+    <textarea id="promptText" class="ta prompt" readonly></textarea>
+    <div class="modal-foot">
+      <button class="btn" id="copyPrompt">نسخ البرومبت / Copy</button>
+      <button class="btn ghost" id="downloadPrompt">تحميل .txt / Download</button>
+      <button class="btn ghost" id="promptToImport">استيراد النتيجة / Import result</button>
+    </div>
+  </div>
+</div>
+
+<input type="file" id="fileInput" accept="application/json" hidden>
+<input type="file" id="imageInput" accept="image/*" hidden>
+
+
+<script src="vendor/rough.js"></script>
+<script src="vendor/icons.js"></script>
+<script src="vendor/qrcode.js"></script>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
