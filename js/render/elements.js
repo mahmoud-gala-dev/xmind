@@ -10,9 +10,15 @@ function geomKey(el) {
   const pts = el.points ? el.points.map((q) => Math.round((q.x - el.x) * 100) / 100 + ':' + Math.round((q.y - el.y) * 100) / 100).join(',') : '';
   const items = el.items ? el.items.length + ':' + el.items.map((it) => (it.checked ? 1 : 0) + '' + (it.level || 0)).join('') : '';
   return [el.type, Math.round(el.w * 100) / 100, Math.round(el.h * 100) / 100, el.stroke, el.strokeWidth, el.roughness,
-    el.fill, el.fillStyle, el.opacity, el.seed, el.dash || '', (el.headerRow ? 1 : 0) + ':' + (el.zebra ? 1 : 0), (el.link && el.link.double) ? 1 : 0, el.numbered ? 1 : 0, el.rows, el.cols,
+    el.fill, el.fillStyle, el.opacity, el.seed, el.dash || '', (el.headerRow ? 1 : 0) + ':' + (el.zebra ? 1 : 0) + ':' + ((el.merges || []).map((m) => m.r + '.' + m.c + '.' + m.r2 + '.' + m.c2).join(',')), (el.link && el.link.double) ? 1 : 0, el.numbered ? 1 : 0, el.rows, el.cols,
     (el.colW || []).map((n) => Math.round(n * 10) / 10).join('/'), (el.rowH || []).map((n) => Math.round(n * 10) / 10).join('/'),
     pts, items].join('|');
+}
+
+function fillRect(gen, o, x, y, w, h, color, seed) {
+  const d = gen.rectangle(x, y, w, h, Object.assign({}, o, { stroke: 'none', fill: color, fillStyle: 'solid', seed: seed }));
+  if (d && d.sets) d.sets.forEach((st) => { st.fill = color; });
+  return d;
 }
 
 function drawableFor(el) {
@@ -66,17 +72,34 @@ function drawableFor(el) {
       const xs = tableX(el), ys = tableY(el);
       const tpts = [[el.x, el.y], [el.x + el.w, el.y], [el.x + el.w, el.y + el.h], [el.x, el.y + el.h]];
       if (o.fill) sets.push(gen.rectangle(el.x, el.y, el.w, el.h, { ...o, seed: (el.seed || 1), stroke: 'none' }));
-      if (el.headerRow && el.rows > 1) sets.push(gen.rectangle(el.x, el.y, el.w, ys[1] - el.y, { ...o, seed: (el.seed || 1) + 31, stroke: 'none', fill: el.headerFill || '#e9eef7', fillStyle: 'solid' }));
+      if (el.headerRow && el.rows > 1) sets.push(fillRect(gen, o, el.x, el.y, el.w, ys[1] - el.y, el.headerFill || '#e9eef7', (el.seed || 1) + 31));
       if (el.zebra && el.rows > 1) {
         for (let j = 1; j < el.rows; j += 2) {
           const y1 = ys[j], y2 = ys[j + 1] == null ? el.y + el.h : ys[j + 1];
-          sets.push(gen.rectangle(el.x, y1, el.w, y2 - y1, { ...o, seed: (el.seed || 1) + 41 + j, stroke: 'none', fill: el.zebraFill || '#f6f8fc', fillStyle: 'solid' }));
+          sets.push(fillRect(gen, o, el.x, y1, el.w, y2 - y1, el.zebraFill || '#f6f8fc', (el.seed || 1) + 41 + j));
         }
       }
       sets.push(roughOutline(gen, tpts, { ...o, seed: (el.seed || 1) }, el.seed || 1));
       const rr = Math.max(0.35, Math.min(1.4, (o.roughness || 0) * 0.75));
-      for (let i = 1; i < el.cols; i++) sets.push(gen.line(xs[i], el.y, xs[i], el.y + el.h, { ...o, seed: (el.seed || 1) + i * 3, roughness: rr }));
-      for (let j = 1; j < el.rows; j++) sets.push(gen.line(el.x, ys[j], el.x + el.w, ys[j], { ...o, seed: (el.seed || 1) + j * 5, roughness: rr }));
+      if (el.merges && el.merges.length) {
+        for (let i = 1; i < el.cols; i++) {
+          for (let j = 0; j < el.rows; j++) {
+            const a = mergeRect(el, j, i - 1), b = mergeRect(el, j, i);
+            if (a && a === b) continue;
+            sets.push(gen.line(xs[i], ys[j], xs[i], ys[j + 1], { ...o, seed: (el.seed || 1) + i * 3 + j, roughness: rr }));
+          }
+        }
+        for (let j = 1; j < el.rows; j++) {
+          for (let c = 0; c < el.cols; c++) {
+            const a = mergeRect(el, j - 1, c), b = mergeRect(el, j, c);
+            if (a && a === b) continue;
+            sets.push(gen.line(xs[c], ys[j], xs[c + 1], ys[j], { ...o, seed: (el.seed || 1) + j * 5 + c, roughness: rr }));
+          }
+        }
+      } else {
+        for (let i = 1; i < el.cols; i++) sets.push(gen.line(xs[i], el.y, xs[i], el.y + el.h, { ...o, seed: (el.seed || 1) + i * 3, roughness: rr }));
+        for (let j = 1; j < el.rows; j++) sets.push(gen.line(el.x, ys[j], el.x + el.w, ys[j], { ...o, seed: (el.seed || 1) + j * 5, roughness: rr }));
+      }
       break;
     }
     case 'checklist': {
@@ -99,6 +122,15 @@ function drawableFor(el) {
   }
   el._cache = { key: _key, ox: el.x, oy: el.y, sets };
   return el._cache;
+}
+
+function mergeRect(el, r, c) {
+  const ms = el.merges || [];
+  for (let i = 0; i < ms.length; i++) {
+    const m = ms[i];
+    if (r >= m.r && r <= m.r2 && c >= m.c && c <= m.c2) return m;
+  }
+  return null;
 }
 
 function tableX(el) {
@@ -301,7 +333,10 @@ function drawTableText(el) {
       if (!text) continue;
       /* الخلية اللي بتتكتب دلوقتي مش بترسم — المحرر هو اللي بيعرضها */
       if (typeof RT.editing !== 'undefined' && RT.editing && RT.editing.el === el && RT.editing.cell && RT.editing.cell.r === r && RT.editing.cell.c === c) continue;
-      const cw = el.colW[c], ch = el.rowH[r];
+      const mr = mergeRect(el, r, c);
+      if (mr && (mr.r !== r || mr.c !== c)) continue;
+      const cw = mr ? (xs[mr.c2 + 1] - xs[mr.c]) : el.colW[c];
+      const ch = mr ? (ys[mr.r2 + 1] - ys[mr.r]) : el.rowH[r];
       const al = cellAlignOf(el, r, c);
       const lines = wrapInWidth(text, Math.max(20, cw - pad * 2), font);
       const total = lines.length * lh;
@@ -348,4 +383,4 @@ function drawChecklistText(el) {
 }
 RT.drawChecklistText = drawChecklistText;
 
-export { CELL_ALIGN_DEFAULT, cellAlignOf, cellSelRange, drawElement, drawFreehand, drawIcon, drawImageEl, drawTableText, drawTextLines, drawableFor, ensureCellAlign, geomKey, iconCache, iconImage, imageCache, setCellAlign, tableX, tableY, wrapInWidth };
+export { CELL_ALIGN_DEFAULT, cellAlignOf, cellSelRange, mergeRect, drawElement, drawFreehand, drawIcon, drawImageEl, drawTableText, drawTextLines, drawableFor, ensureCellAlign, geomKey, iconCache, iconImage, imageCache, setCellAlign, tableX, tableY, wrapInWidth };
