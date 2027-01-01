@@ -15,6 +15,7 @@ function roughOpts(el) {
     seed: el.seed || 1,
     preserveVertices: false
   };
+  if (el.dash) o.strokeLineDash = el.dash === 'dot' ? [2, 6] : [10, 8];
   if (el.fill && el.fill !== 'transparent') {
     o.fill = el.fill;
     o.fillStyle = el.fillStyle || 'hachure';
