@@ -319,7 +319,7 @@ label.muted{font-size:12px; color:var(--ink-soft)}
 /* ---------- inline editor ---------- */
 #editorHost{position:fixed; inset:0; pointer-events:none; z-index:30}
 #editorHost textarea{
-  position:absolute; pointer-events:auto; background:transparent; border:1px dashed rgba(47,111,235,.7); border-radius:4px;
+  position:absolute; pointer-events:auto; background:transparent; border:0; outline:0; border-radius:0;
   outline:none; resize:none; overflow:hidden; padding:0; margin:0; color:inherit; transform-origin:0 0;
   white-space:pre-wrap; word-break:break-word; caret-color:var(--accent);
 }
@@ -1049,9 +1049,19 @@ function bump(el) { el.v = (el.v || 0) + 1; el._cache = null; el._m = null; el._
 function bumpAll(list) { (list || S.elements).forEach(bump); }
 
 /* ------------------------------- text ---------------------------------- */
+/* سلسلة خط واحدة بيستخدمها الرسم على الكانفس ومحرر النص — عشان الخط يبقى مطابق
+   بالظبط بين لحظة الكتابة وبعد التثبيت (نفس العائلة ونفس الحجم ونفس السطور) */
+const FONT_AR_FALLBACK = 'Aref Ruqaa';
+function fontStack(family) {
+  const fam = family || 'Caveat';
+  if (fam === FONT_AR_FALLBACK) return `"${fam}", "Caveat", cursive`;
+  return `"${fam}", "${FONT_AR_FALLBACK}", "Caveat", cursive`;
+}
+function fontString(size, family, weight, italic) {
+  return `${italic ? 'italic ' : ''}${weight || 400} ${size}px ${fontStack(family)}`;
+}
 function fontFor(el) {
-  const style = el.fontStyle === 'italic' ? 'italic ' : '';
-  return `${style}${el.fontWeight || 400} ${el.fontSize}px "${el.fontFamily}", "Caveat", cursive`;
+  return fontString(el.fontSize, el.fontFamily, el.fontWeight, el.fontStyle === 'italic');
 }
 function textDirection(el) { return isArabic(el.text) ? 'rtl' : 'ltr'; }
 
@@ -1557,7 +1567,7 @@ function wrapInWidth(text, maxW, font) {
 }
 
 function layoutChecklist(el) {
-  const font = `400 ${el.fontSize}px "${el.fontFamily}", "Caveat", cursive`;
+  const font = fontString(el.fontSize, el.fontFamily, 400, false);
   const box = Math.round(el.fontSize * 0.95);
   const gap = Math.round(el.fontSize * 0.5);
   const textW = Math.max(60, el.w - box - gap - 8);
@@ -1672,28 +1682,73 @@ function drawImageEl(el) {
   }
   if (img.complete && img.naturalWidth) ctx.drawImage(img, el.x, el.y, el.w, el.h);
 }
+/* محاذاة خلايا الجدول: أفقية (right/center/left) ورأسية (top/middle/bottom) لكل خلية */
+const CELL_ALIGN_DEFAULT = 'right:middle';
+function cellAlignOf(el, r, c) {
+  const a = el.cellAlign && el.cellAlign[r] && el.cellAlign[r][c];
+  if (a && typeof a === 'object') return { h: a.h || 'right', v: a.v || 'middle' };
+  if (typeof a === 'string' && a.indexOf(':') > 0) {
+    const p = a.split(':');
+    return { h: p[0] || 'right', v: p[1] || 'middle' };
+  }
+  return { h: 'right', v: 'middle' };
+}
+function ensureCellAlign(el) {
+  if (!Array.isArray(el.cellAlign)) el.cellAlign = [];
+  for (let i = 0; i < el.rows; i++) {
+    if (!Array.isArray(el.cellAlign[i])) el.cellAlign[i] = [];
+    for (let j = 0; j < el.cols; j++) if (!el.cellAlign[i][j]) el.cellAlign[i][j] = CELL_ALIGN_DEFAULT;
+    el.cellAlign[i].length = el.cols;
+  }
+  el.cellAlign.length = el.rows;
+  return el.cellAlign;
+}
+function setCellAlign(el, r, c, h, v) {
+  ensureCellAlign(el);
+  const cur = cellAlignOf(el, r, c);
+  el.cellAlign[r][c] = (h || cur.h) + ':' + (v || cur.v);
+}
+function cellSelRange(el) {
+  const s = el && el._cellSel;
+  if (!s) return null;
+  return { r0: Math.min(s.r0, s.r1), r1: Math.max(s.r0, s.r1), c0: Math.min(s.c0, s.c1), c1: Math.max(s.c0, s.c1) };
+}
+
 function drawTableText(el) {
   const xs = tableX(el), ys = tableY(el);
-  const font = `400 ${el.fontSize}px "${el.fontFamily}", "Caveat", cursive`;
+  const font = fontString(el.fontSize, el.fontFamily, 400, false);
   const lh = Math.round(el.fontSize * 1.3);
+  const pad = 8;
   for (let r = 0; r < el.rows; r++) {
     for (let c = 0; c < el.cols; c++) {
       const text = (el.cells[r] && el.cells[r][c]) || '';
       if (!text) continue;
+      /* الخلية اللي بتتكتب دلوقتي مش بترسم — المحرر هو اللي بيعرضها */
+      if (typeof editing !== 'undefined' && editing && editing.el === el && editing.cell && editing.cell.r === r && editing.cell.c === c) continue;
       const cw = el.colW[c], ch = el.rowH[r];
-      const lines = wrapInWidth(text, cw - 16, font);
+      const al = cellAlignOf(el, r, c);
+      const lines = wrapInWidth(text, Math.max(20, cw - pad * 2), font);
       const total = lines.length * lh;
-      const startY = ys[r] + Math.max(8, (ch - total) / 2);
       const dir = isArabic(text) ? 'rtl' : 'ltr';
-      const align = dir === 'rtl' ? 'right' : 'left';
-      const x = align === 'right' ? xs[c] + cw - 8 : xs[c] + 8;
+      const align = al.h === 'center' ? 'center' : al.h === 'left' ? 'left' : 'right';
+      let startY;
+      if (al.v === 'top') startY = ys[r] + pad;
+      else if (al.v === 'bottom') startY = ys[r] + ch - pad - total;
+      else startY = ys[r] + (ch - total) / 2;
+      startY = Math.max(ys[r] + pad, Math.min(startY, ys[r] + ch - pad - total));
+      const x = align === 'center' ? xs[c] + cw / 2 : align === 'right' ? xs[c] + cw - pad : xs[c] + pad;
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(xs[c] + 0.5, ys[r] + 0.5, Math.max(1, cw - 1), Math.max(1, ch - 1));
+      ctx.clip();
       drawTextLines(lines, x, startY, lh, align, dir, el.stroke, font);
+      ctx.restore();
     }
   }
 }
 function drawChecklistText(el) {
   const m = layoutChecklist(el);
-  const font = `400 ${el.fontSize}px "${el.fontFamily}", "Caveat", cursive`;
+  const font = fontString(el.fontSize, el.fontFamily, 400, false);
   const lh = m.lh;
   el.items.forEach((it, i) => {
     const y = el.y + m.offsets[i];
@@ -1837,10 +1892,14 @@ function render() {
 
   drawSelection();
   drawMarquee();
+  if (typeof drawCellSel === 'function') drawCellSel();
+  if (typeof drawEditOutline === 'function') drawEditOutline();
   if (typeof updateNodeAddBtn === 'function') updateNodeAddBtn();
   updateZoomLabel();
 }
 function elBounds(el) {
+  /* أثناء فتح محرر النص بنثبّت حدود العنصر عشان مسار الأسهم ما يترقصش مع كل حرف */
+  if (el._frozenBox) return { x: el._frozenBox.x, y: el._frozenBox.y, w: el._frozenBox.w, h: el._frozenBox.h };
   if (el.points && el.points.length) {
     let x1 = Infinity, y1 = Infinity, x2 = -Infinity, y2 = -Infinity;
     for (const p of el.points) { x1 = Math.min(x1, p.x); y1 = Math.min(y1, p.y); x2 = Math.max(x2, p.x); y2 = Math.max(y2, p.y); }
@@ -1962,6 +2021,8 @@ canvas.addEventListener('pointerdown', (e) => {
     }
     const el = hitTop(w.x, w.y, 9 / S.camera.zoom);
     if (el) {
+      /* خلية جدول جوه جدول متحدد: بتتحدد بلقب النقرة (لو مفيش سحب) */
+      const cellPick = (el.type === 'table' && S.selection.length === 1 && S.selection[0] === el.id) ? tableCellAt(el, w.x, w.y) : null;
       if (el.type === 'checklist') {
         const ci = checkboxHit(el, w.x, w.y);
         if (ci >= 0) {
@@ -1980,7 +2041,7 @@ canvas.addEventListener('pointerdown', (e) => {
         S.selection = [el.id];
       }
       afterChange(true);
-      drag = { mode: 'move', startW: w, origs: selectedEls().map((x) => strip(x)), pushed: false };
+      drag = { mode: 'move', startW: w, origs: selectedEls().map((x) => strip(x)), pushed: false, cellPick: cellPick ? { el, cell: cellPick } : null, moved: false };
       return;
     }
     if (!e.shiftKey) { S.selection = []; afterChange(true); }
@@ -2074,6 +2135,7 @@ canvas.addEventListener('pointermove', (e) => {
 
   if (drag.mode === 'move') {
     let dx = w.x - drag.startW.x, dy = w.y - drag.startW.y;
+    if (drag.cellPick && !drag.moved && (Math.abs(dx) * S.camera.zoom > 3 || Math.abs(dy) * S.camera.zoom > 3)) drag.moved = true;
     if (e.shiftKey) { if (Math.abs(dx) > Math.abs(dy)) dy = 0; else dx = 0; }
     if (dx || dy) ensurePush();
     drag.origs.forEach((o, i) => {
@@ -2215,6 +2277,13 @@ function endPointer(e) {
   } else if (mode === 'draw') {
     afterChange(true);
   } else if (mode === 'move' || mode === 'resize' || mode === 'rotate' || mode === 'point') {
+    if (mode === 'move' && drag.cellPick && !drag.moved) {
+      const tel = drag.cellPick.el, cell = drag.cellPick.cell;
+      const s = tel._cellSel;
+      if (e && e.shiftKey && s) { s.r1 = cell.r; s.c1 = cell.c; }
+      else tel._cellSel = { r0: cell.r, c0: cell.c, r1: cell.r, c1: cell.c };
+      if (typeof refreshProps === 'function') refreshProps();
+    }
     afterChange(true);
   }
   drag = null;
@@ -2292,6 +2361,95 @@ function scaleTable(el, o) {
 const editorHost = $('#editorHost');
 let editing = null;
 
+/* قياسات الخط: نفس الخط اللي الكانفس بيرسم بيه، عشان نص المحرر يقعد على نفس
+   السطر بالظبط — مفيش قفزة فوق أو تحت لما تخرج من التحرير */
+const _metricCtx = document.createElement('canvas').getContext('2d');
+const _metricCache = new Map();
+function fontMetrics(el) {
+  const key = [el.fontFamily, el.fontSize, el.fontWeight || 400, el.fontStyle || 'normal'].join('|');
+  const hit = _metricCache.get(key);
+  if (hit) return hit;
+  _metricCtx.save();
+  _metricCtx.font = fontFor(el);
+  const t = _metricCtx.measureText('Hg');
+  _metricCtx.restore();
+  const asc = t.fontBoundingBoxAscent || el.fontSize * 0.8;
+  const desc = t.fontBoundingBoxDescent || el.fontSize * 0.2;
+  const lh = Math.round(el.fontSize * 1.3);
+  const m = { asc, desc, lh, halfLeading: (lh - (asc + desc)) / 2, topBase: canvasTopBaseline(el) };
+  if (_metricCache.size > 300) _metricCache.clear();
+  _metricCache.set(key, m);
+  return m;
+}
+
+/* المسافة من الـy اللي بنرسم عنده بـtextBaseline='top' لحد خط الأساس الحقيقي —
+   بنقيسها من الكانفس نفسه (مرة لكل خط/حجم) عشان المحرر يقعد على نفس السطر */
+const _probeCv = document.createElement('canvas');
+_probeCv.width = 1280; _probeCv.height = 880;
+const _probeCtx = _probeCv.getContext('2d');
+const _baseCache = new Map();
+function canvasTopBaseline(el) {
+  const key = [el.fontFamily, el.fontSize, el.fontWeight || 400, el.fontStyle || 'normal'].join('|');
+  const hit = _baseCache.get(key);
+  if (hit != null) return hit;
+  let B = 0;
+  try {
+    const SC = 4;
+    _probeCtx.setTransform(1, 0, 0, 1, 0, 0);
+    _probeCtx.clearRect(0, 0, _probeCv.width, _probeCv.height);
+    _probeCtx.setTransform(SC, 0, 0, SC, 0, 0);
+    _probeCtx.font = fontFor(el);
+    _probeCtx.fillStyle = '#000';
+    _probeCtx.textBaseline = 'top';
+    _probeCtx.fillText('Hg', 10, 40);
+    _probeCtx.textBaseline = 'alphabetic';
+    _probeCtx.fillText('Hg', 10, 160);
+    const w = _probeCv.width, h = _probeCv.height;
+    const data = _probeCtx.getImageData(0, 0, w, h).data;
+    const inkTop = (y0, y1) => {
+      for (let y = y0; y < y1; y++) {
+        for (let x = 0; x < w; x++) if (data[(y * w + x) * 4 + 3] > 24) return y / SC;
+      }
+      return null;
+    };
+    const t1 = inkTop(0, 110 * SC);
+    const t2 = inkTop(110 * SC, 220 * SC);
+    if (t1 != null && t2 != null) B = 120 + (t1 - t2);
+  } catch (err) { B = 0; }
+  if (!isFinite(B)) B = 0;
+  _baseCache.set(key, B);
+  return B;
+}
+
+/* الكانفس بيرسم المسافة بين الكلمات العربية أعرض من المتصفح نفسه — بنعوّض الفرق
+   في محرر النص بـ word-spacing، فعرض السطر ومكان المؤشر واللف يبقوا واحد */
+const _measureSpan = document.createElement('span');
+_measureSpan.style.cssText = 'position:fixed;left:-9999px;top:0;visibility:hidden;white-space:pre;pointer-events:none;';
+document.body.appendChild(_measureSpan);
+function domTextWidth(text, font) {
+  _measureSpan.style.font = font;
+  _measureSpan.style.wordSpacing = '0px';
+  _measureSpan.textContent = text;
+  return _measureSpan.getBoundingClientRect().width;
+}
+function spaceCompensation(el, text) {
+  const font = fontFor(el);
+  ctx.save();
+  ctx.font = font;
+  let comp = 0, best = -1, sumC = 0, sumD = 0, sumSp = 0;
+  for (const line of String(text == null ? '' : text).split('\n')) {
+    const c = ctx.measureText(line).width;
+    const d = domTextWidth(line, font);
+    const sp = (line.match(/ /g) || []).length;
+    sumC += c; sumD += d; sumSp += sp;
+    if (sp && c > best) { best = c; comp = (c - d) / sp; }
+  }
+  ctx.restore();
+  if (best < 0) comp = sumSp ? (sumC - sumD) / sumSp : 0;
+  if (!isFinite(comp) || Math.abs(comp) < 0.05) return 0;
+  return clamp(comp, -16, 16);
+}
+
 function startTextEdit(el, opts = {}) {
   if (typeof commitEdit === 'function') commitEdit();
   editing = { el, isNew: !!opts.isNew, cell: opts.cell || null, item: opts.item == null ? null : opts.item };
@@ -2301,15 +2459,37 @@ function startTextEdit(el, opts = {}) {
   ta.dir = isArabic(ta.value) ? 'rtl' : 'ltr';
   ta.style.color = el.stroke || S.ink;
   ta.style.caretColor = el.stroke || S.ink;
-  positionEditor(ta, el, opts);
+  if (!editing.cell && editing.item == null) {
+    /* بنثبّت هندسة العنصر طول ما المحرر مفتوح: الأسهم بتتحسب على الصندوق ده
+       فمش بتتحرك مع كل حرف، وبتتعاد مرة واحدة بس عند التثبيت */
+    el._frozenBox = { x: el.x, y: el.y, w: el.w, h: el.h };
+    editing.centerX = el.x + el.w / 2;
+    editing.rightX = el.x + el.w;
+    editing.leftX = el.x;
+  }
   editorHost.appendChild(ta);
   editing.ta = ta;
+  positionEditor(ta, el, opts);
   el._editing = true;
   requestRender();
   ta.focus();
   if (opts.selectAll) ta.select();
   requestAnimationFrame(() => { if (editing && editing.ta === ta) ta.focus(); });
-  ta.addEventListener('input', () => { autoGrow(ta); requestRender(); });
+  ta.addEventListener('input', () => {
+    if (!editing || editing.ta !== ta) return;
+    autoGrow(ta);
+    if (editing.cell || editing.item != null) { requestRender(); return; }
+    /* تخطيط حي: الصندوق بيكبر مع الكتابة والخط والأسطر ثابتين */
+    el.text = ta.value;
+    ta.dir = isArabic(ta.value) ? 'rtl' : 'ltr';
+    bump(el);
+    layoutText(el);
+    if ((el.textAlign || 'center') === 'center') el.x = editing.centerX - el.w / 2;
+    else if (el.textAlign === 'right') el.x = editing.rightX - el.w;
+    else el.x = editing.leftX;
+    positionEditor(ta, el, {});
+    render();
+  });
   ta.addEventListener('keydown', (ev) => {
     ev.stopPropagation();
     if (ev.key === 'Escape') { ev.preventDefault(); commitEdit(); }
@@ -2317,33 +2497,74 @@ function startTextEdit(el, opts = {}) {
   });
   ta.addEventListener('blur', () => { if (editing && editing.ta === ta) commitEdit(); });
 }
+/* لو الخط خلص تحميل والعنصر مفتوح في المحرر: نعيد تخطيطه ونظبط المحرر عليه */
+function refreshEditingLayout() {
+  if (typeof editing === 'undefined' || !editing || !editing.el) return;
+  if (editing.cell || editing.item != null) return;
+  const el = editing.el, ta = editing.ta;
+  if (!ta || !el) return;
+  bump(el);
+  layoutText(el);
+  if ((el.textAlign || 'center') === 'center' && editing.centerX != null) el.x = editing.centerX - el.w / 2;
+  else if (el.textAlign === 'right' && editing.rightX != null) el.x = editing.rightX - el.w;
+  positionEditor(ta, el, {});
+  render();
+}
+
 function positionEditor(ta, el, opts) {
   const z = S.camera.zoom;
   if (opts.cell) {
-    const p = worldToScreen(opts.cell.x, opts.cell.y);
-    ta.style.left = p.x + 'px'; ta.style.top = p.y + 'px';
-    ta.style.width = Math.max(40, opts.cell.w * z) + 'px';
+    const cell = opts.cell;
+    const m = fontMetrics(el);
+    const al = cellAlignOf(el, cell.r, cell.c);
+    const p = worldToScreen(cell.x, cell.y);
+    const pad = 8;
+    ta.style.left = p.x + 'px';
+    ta.style.top = p.y + 'px';
+    ta.style.width = Math.max(40, cell.w * z) + 'px';
     ta.style.fontSize = (el.fontSize * z) + 'px';
-    ta.style.fontFamily = `"${el.fontFamily}", "Caveat", cursive`;
-    ta.style.lineHeight = '1.3';
-    ta.style.textAlign = 'center';
-    ta.style.height = Math.max(24, opts.cell.h * z) + 'px';
+    ta.style.fontFamily = fontStack(el.fontFamily);
+    ta.style.fontWeight = el.fontWeight || 400;
+    ta.style.lineHeight = (m.lh * z) + 'px';
+    ta.style.wordSpacing = (spaceCompensation(el, ta.value) * z) + 'px';
+    ta.style.padding = (pad * z) + 'px';
+    ta.style.textAlign = al.h;
+    ta.style.direction = isArabic(ta.value) ? 'rtl' : 'ltr';
+    ta.style.height = Math.max(24, cell.h * z) + 'px';
+    autoGrow(ta);
+    const inner = Math.max(10, cell.h * z - 2 * pad * z);
+    const textH = Math.max(m.lh * z, ta.scrollHeight - 2 * pad * z);
+    const off = al.v === 'top' ? 0 : al.v === 'bottom' ? Math.max(0, inner - textH) : Math.max(0, (inner - textH) / 2);
+    ta.style.height = Math.max(24, cell.h * z) + 'px';
+    ta.style.paddingTop = (pad * z + off) + 'px';
     return;
   }
+  const m = fontMetrics(el);
+  const wrapW = Math.max(40, el.maxW || 640) * z;
+  const align = el.textAlign || 'center';
   const p = worldToScreen(el.x, el.y);
-  ta.style.left = p.x + 'px'; ta.style.top = p.y + 'px';
-  ta.style.width = Math.max(80, el.w * z + 12) + 'px';
+  const c = elCenter(el);
+  let left = p.x;
+  if (align === 'center') left = worldToScreen(c.x, 0).x - wrapW / 2;
+  else if (align === 'right') left = worldToScreen(el.x + el.w, 0).x - wrapW;
+  ta.style.left = left + 'px';
+  ta.style.top = (p.y + (m.topBase - m.halfLeading - m.asc) * z) + 'px';
+  ta.style.width = wrapW + 'px';
   ta.style.fontSize = (el.fontSize * z) + 'px';
-  ta.style.fontFamily = `"${el.fontFamily}", "Caveat", cursive`;
+  ta.style.fontFamily = fontStack(el.fontFamily);
   ta.style.fontWeight = el.fontWeight || 400;
   ta.style.fontStyle = el.fontStyle || 'normal';
-  ta.style.lineHeight = '1.3';
-  ta.style.textAlign = el.textAlign || 'center';
+  ta.style.lineHeight = (m.lh * z) + 'px';
+  ta.style.letterSpacing = 'normal';
+  ta.style.wordSpacing = (spaceCompensation(el, ta.value) * z) + 'px';
+  ta.style.textAlign = align;
+  ta.style.direction = isArabic(ta.value) ? 'rtl' : 'ltr';
   ta.style.transform = el.angle ? `rotate(${el.angle}rad)` : 'none';
   ta.style.transformOrigin = '0 0';
   autoGrow(ta);
 }
 function autoGrow(ta) {
+  ta.rows = 1;                    /* عشان الارتفاع التلقائي ما يبقاش سطرين */
   ta.style.height = 'auto';
   ta.style.height = Math.max(28, ta.scrollHeight) + 'px';
 }
@@ -2362,6 +2583,7 @@ function commitEdit(cancel) {
   const { el, ta, isNew, cell, item } = editing;
   const val = cancel ? (el.text || '') : ta.value;
   el._editing = false;
+  delete el._frozenBox;
   editing = null;
   ta.remove();
   if (cell) {
@@ -2377,10 +2599,6 @@ function commitEdit(cancel) {
       S.elements = S.elements.filter((x) => x.id !== el.id);
       S.selection = S.selection.filter((id) => id !== el.id);
     } else {
-      if (isNew && isArabic(val)) {
-        const latinOnly = ['Caveat', 'Patrick Hand', 'Architects Daughter', 'Gloria Hallelujah'];
-        if (latinOnly.indexOf(el.fontFamily) >= 0) el.fontFamily = 'Aref Ruqaa';
-      }
       bump(el);
       layoutText(el);
       if (el.attachedTo) syncAttached(el);
@@ -2466,6 +2684,46 @@ function checklistItemAt(el, x, y) {
     if (y >= top && y <= top + h + 6) return i;
   }
   return -1;
+}
+
+/* --------------- محرر النص: إطار العنصر اللي بيتكتب فيه --------------- */
+function drawEditOutline() {
+  if (typeof editing === 'undefined' || !editing || !editing.el) return;
+  const el = editing.el;
+  if (editing.cell || editing.item != null) return;
+  if (el.bm && el.bm.box) return;   /* العقدة ليها إطارها المرسوم خلاص */
+  const z = S.camera.zoom;
+  const p = worldToScreen(el.x, el.y);
+  const w = Math.max(24, el.w) * z, h = Math.max(8, el.h) * z;
+  ctx.save();
+  ctx.setLineDash([5, 4]);
+  ctx.lineWidth = 1;
+  ctx.strokeStyle = 'rgba(47,111,235,.75)';
+  ctx.strokeRect(Math.round(p.x) - 2.5, Math.round(p.y) - 2.5, w + 5, h + 5);
+  ctx.restore();
+}
+
+/* ------------------- تحديد خلايا الجدول (تظليل) ----------------------- */
+function drawCellSel() {
+  if (!S.selection.length) return;
+  const z = S.camera.zoom;
+  for (const el of selectedEls()) {
+    if (el.type !== 'table') continue;
+    const rg = cellSelRange(el);
+    if (!rg) continue;
+    const xs = tableX(el), ys = tableY(el);
+    if (!xs[rg.c1 + 1] && !ys[rg.r1 + 1]) continue;
+    const x = xs[rg.c0], y = ys[rg.r0];
+    const w = (xs[rg.c1 + 1] || el.x + el.w) - x, h = (ys[rg.r1 + 1] || el.y + el.h) - y;
+    const p = worldToScreen(x, y);
+    ctx.save();
+    ctx.fillStyle = 'rgba(47,111,235,.13)';
+    ctx.strokeStyle = 'rgba(47,111,235,.9)';
+    ctx.lineWidth = 1.5;
+    ctx.fillRect(p.x, p.y, w * z, h * z);
+    ctx.strokeRect(p.x, p.y, w * z, h * z);
+    ctx.restore();
+  }
 }
 
 /* ------------------------------ wheel / zoom --------------------------- */
@@ -2678,6 +2936,16 @@ function selectionPanel(sel) {
   const isText = sel.some((e) => e.type === 'text');
   const stroke = one ? one.stroke : S.ink;
   const fill = one ? one.fill : S.fill;
+  let cellCur = { h: 'right', v: 'middle' };
+  let cellLabel = 'كل الخلايا / all cells';
+  if (one && one.type === 'table') {
+    const rg = cellSelRange(one);
+    if (rg) {
+      cellCur = cellAlignOf(one, rg.r0, rg.c0);
+      const n = (rg.r1 - rg.r0 + 1) * (rg.c1 - rg.c0 + 1);
+      cellLabel = n > 1 ? (n + ' خلايا / cells') : (rg.r0 + 1) + '·' + (rg.c0 + 1);
+    }
+  }
   return `
   <div class="row" style="justify-content:space-between;align-items:center">
     <h3 style="margin:0">${typeName}</h3>
@@ -2719,7 +2987,19 @@ function selectionPanel(sel) {
     <button class="chip ${one && one.textAlign === 'center' ? 'sel' : ''}" data-k="textAlign" data-v="center">وسط</button>
     <button class="chip ${one && one.textAlign === 'left' ? 'sel' : ''}" data-k="textAlign" data-v="left">يسار</button>
   </div>` : ''}
-  ${one && one.type === 'table' ? `<h3>حجم الجدول / Table size <b class="mini" id="tsVal">${one.tableScale || 100}%</b></h3>
+  ${one && one.type === 'table' ? `  <h3>محاذاة الخلايا / Cell alignment <b class="mini">${cellLabel}</b></h3>
+  <div class="seg" style="margin-top:6px">
+    <button class="chip ${cellCur.h === 'right' ? 'sel' : ''}" data-act="cellAlignH" data-v="right">يمين</button>
+    <button class="chip ${cellCur.h === 'center' ? 'sel' : ''}" data-act="cellAlignH" data-v="center">وسط</button>
+    <button class="chip ${cellCur.h === 'left' ? 'sel' : ''}" data-act="cellAlignH" data-v="left">يسار</button>
+  </div>
+  <div class="seg" style="margin-top:6px">
+    <button class="chip ${cellCur.v === 'top' ? 'sel' : ''}" data-act="cellAlignV" data-v="top">فوق</button>
+    <button class="chip ${cellCur.v === 'middle' ? 'sel' : ''}" data-act="cellAlignV" data-v="middle">وسط</button>
+    <button class="chip ${cellCur.v === 'bottom' ? 'sel' : ''}" data-act="cellAlignV" data-v="bottom">تحت</button>
+  </div>
+  <p class="mini" style="margin:6px 0 0;line-height:1.7">دوس على خلية تحددها · اسحب لتحديد أكتر من خلية · من غير تحديد = كل الخلايا</p>
+<h3>حجم الجدول / Table size <b class="mini" id="tsVal">${one.tableScale || 100}%</b></h3>
   <div class="stepper">
     <button data-act="tblSmaller" title="تصغير الجدول / Smaller table">−</button>
     <input type="number" min="40" max="250" step="5" value="${one.tableScale || 100}" data-k="tableScale" aria-label="حجم الجدول">
@@ -2859,23 +3139,44 @@ function onPanelClick(e) {
     const el = selectedEls()[0];
     if (!el) return;
     History.push();
+    if (act === 'cellAlignH' || act === 'cellAlignV') {
+      if (el.type !== 'table') return;
+      const v = b.dataset.v;
+      const rg = cellSelRange(el);
+      const r0 = rg ? rg.r0 : 0, r1 = rg ? rg.r1 : el.rows - 1;
+      const c0 = rg ? rg.c0 : 0, c1 = rg ? rg.c1 : el.cols - 1;
+      ensureCellAlign(el);
+      for (let r = r0; r <= r1; r++) {
+        for (let c = c0; c <= c1; c++) setCellAlign(el, r, c, act === 'cellAlignH' ? v : null, act === 'cellAlignV' ? v : null);
+      }
+      bump(el);
+      afterChange(true);
+      refreshProps();
+      return;
+    }
     if (act === 'addRow') {
       el.rows++; el.rowH.push(el.rowH[el.rowH.length - 1] || 50);
       el.cells.push(Array.from({ length: el.cols }, () => ''));
       el.h += el.rowH[el.rowH.length - 1];
+      if (el.type === 'table') { ensureCellAlign(el); el.cellAlign.push(Array.from({ length: el.cols }, () => CELL_ALIGN_DEFAULT)); }
       bump(el);
     }
     if (act === 'delRow' && el.rows > 1) {
-      el.rows--; el.h -= el.rowH.pop(); el.cells.pop(); bump(el);
+      el.rows--; el.h -= el.rowH.pop(); el.cells.pop();
+      if (Array.isArray(el.cellAlign)) el.cellAlign.splice(el.rows, 1);
+      bump(el);
     }
     if (act === 'addCol') {
       el.cols++; el.colW.push(el.colW[el.colW.length - 1] || 100);
       el.cells.forEach((r) => r.push(''));
       el.w += el.colW[el.colW.length - 1];
+      if (Array.isArray(el.cellAlign)) el.cellAlign.forEach((row) => row.push(CELL_ALIGN_DEFAULT));
       bump(el);
     }
     if (act === 'delCol' && el.cols > 1) {
-      el.cols--; el.w -= el.colW.pop(); el.cells.forEach((r) => r.pop()); bump(el);
+      el.cols--; el.w -= el.colW.pop(); el.cells.forEach((r) => r.pop());
+      if (Array.isArray(el.cellAlign)) el.cellAlign.forEach((row) => row.length = el.cols);
+      bump(el);
     }
     if (act === 'addItem') {
       const lvl = el.items.length ? (el.items[el.items.length - 1].level || 0) : 0;
@@ -4551,13 +4852,47 @@ function wireProjects() {
 
 function reflowTexts() {
   for (const el of S.elements) {
-    if (el.type !== 'text' || el.attachedTo) continue;
+    if (el.type !== 'text' || el.attachedTo || el._editing) continue;
     const c = elCenter(el);
     el._m = null;
     layoutText(el);
     el.x = c.x - el.w / 2;
     el.y = c.y - el.h / 2;
   }
+}
+
+/* الكانفس مش بيحمّل خطوط الويب لوحده، ولو الخط مش محمّل بيرسم بخط بديل — وده كان
+   بيخلي الرسم بخط والمحرر بخط تاني. بنحمّل كل الأوجه (كل الـunicode-range) قبل
+   الرسم، وبنعيد التخطيط أول ما توصل، فالخط واحد من أول لحظة وآخر لحظة */
+function canvasFontFaces() {
+  if (!document.fonts || typeof document.fonts[Symbol.iterator] !== 'function') return [];
+  const want = FONTS.map((f) => f.id.toLowerCase());
+  const out = [];
+  for (const face of document.fonts) {
+    const fam = String(face.family || '').replace(/["']/g, '').toLowerCase();
+    if (want.indexOf(fam) >= 0) out.push(face);
+  }
+  return out;
+}
+function ensureCanvasFonts(tries) {
+  if (!document.fonts || !document.fonts.load) return;
+  const faces = canvasFontFaces();
+  const have = new Set(faces.map((f) => String(f.family).replace(/["']/g, '').toLowerCase()));
+  const missing = FONTS.filter((f) => !have.has(f.id.toLowerCase()));
+  if (missing.length && (tries || 0) < 40) {
+    /* الـCSS بتاع خطوط جوجل لسه ما وصلش — بنستنى شوية ونحاول تاني */
+    setTimeout(() => ensureCanvasFonts((tries || 0) + 1), 250);
+    return;
+  }
+  const jobs = faces.map((f) => f.load().catch(() => {}));
+  for (const f of FONTS) for (const w of [400, 700]) jobs.push(document.fonts.load(`${w} 28px "${f.id}"`, 'أبجد هوز').catch(() => {}));
+  Promise.all(jobs).then(() => {
+    reflowTexts();
+    if (typeof refreshEditingLayout === 'function') refreshEditingLayout();
+    requestRender();
+    const still = FONTS.filter((f) => !canvasFontFaces().some((x) => x.status === 'loaded' && String(x.family).replace(/["']/g, '').toLowerCase() === f.id.toLowerCase()));
+    if (still.length && (tries || 0) < 40) setTimeout(() => ensureCanvasFonts((tries || 0) + 1), 300);
+  }).catch(() => {});
 }
 
 function boot() {
@@ -4567,13 +4902,14 @@ function boot() {
   if (had) { S.selection = []; refreshProps(); requestRender(); }
 
   const ready = (document.fonts && document.fonts.ready) ? document.fonts.ready : Promise.resolve();
+  ensureCanvasFonts(0);
   ready.then(() => {
     if (typeof relayoutDemo === 'function') relayoutDemo();
     reflowTexts();
     if (!had) fitToScreen();
     requestRender();
   }).catch(() => {});
-  document.fonts && document.fonts.addEventListener && document.fonts.addEventListener('loadingdone', () => requestRender());
+  document.fonts && document.fonts.addEventListener && document.fonts.addEventListener('loadingdone', () => { reflowTexts(); requestRender(); });
 
   if (!had) showStart();
   setTimeout(() => { const h = $('#hint'); if (h) h.classList.add('hide'); }, 9000);
@@ -7633,9 +7969,11 @@ function rootNodes() {
   return S.elements.filter((el) => !el.link && !(el.bm && el.bm.parent) && elText(el) && !(el.bm && el.bm.frame));
 }
 function edgePoint(from, to) {
-  const a = elCenter(from), b = elCenter(to);
+  const fb = elBounds(from), tb = elBounds(to);
+  const a = { x: fb.x + fb.w / 2, y: fb.y + fb.h / 2 };
+  const b = { x: tb.x + tb.w / 2, y: tb.y + tb.h / 2 };
   const dx = b.x - a.x, dy = b.y - a.y;
-  const hw = Math.max(from.w / 2, 1), hh = Math.max(from.h / 2, 1);
+  const hw = Math.max(fb.w / 2, 1), hh = Math.max(fb.h / 2, 1);
   const len = Math.hypot(dx, dy) || 1;
   const tx = dx ? hw / Math.abs(dx / len) : Infinity;
   const ty = dy ? hh / Math.abs(dy / len) : Infinity;
@@ -7717,7 +8055,7 @@ function preDraw(el) {
       el.x = x1; el.y = y1; el.w = Math.max(1, x2 - x1); el.h = Math.max(1, y2 - y1);
     }
   }
-  if (el.type === 'text' && el.bm && el.bm.box && !el._editing) {
+  if (el.type === 'text' && el.bm && el.bm.box) {
     const pad = el.bm.pad == null ? 13 : el.bm.pad;
     const x = el.x - pad, y = el.y - pad * 0.85, w = el.w + pad * 2, h = el.h + pad * 1.7;
     const fill = el.bm.fill || '#ffffff';
@@ -10520,7 +10858,7 @@ function renderSavedTemplates() {
    ========================================================================= */
 (function () {
   const CL_FS = (el) => el.fontSize || 22;
-  const CL_FONT = (el) => '400 ' + CL_FS(el) + 'px "' + el.fontFamily + '", "Caveat", cursive';
+  const CL_FONT = (el) => fontString(CL_FS(el), el.fontFamily, 400, false);
 
   function clNorm(el) {
     if (!Array.isArray(el.items)) el.items = [];
@@ -10680,7 +11018,7 @@ function renderSavedTemplates() {
     ta.style.top = Math.round(p.y) + 'px';
     ta.style.width = Math.max(90, r.textW * z + 16) + 'px';
     ta.style.fontSize = (CL_FS(el) * z) + 'px';
-    ta.style.fontFamily = '"' + el.fontFamily + '", "Caveat", cursive';
+    ta.style.fontFamily = fontStack(el.fontFamily);
     ta.style.fontWeight = el.fontWeight || 400;
     ta.style.lineHeight = '1.3';
     ta.style.textAlign = el.rtl ? 'right' : 'left';
