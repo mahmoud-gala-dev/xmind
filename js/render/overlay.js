@@ -132,6 +132,7 @@ function render() {
     const b = elBounds(el);
     if (b.x + b.w < tl.x - pad || b.y + b.h < tl.y - pad || b.x > br.x + pad || b.y > br.y + pad) continue;
     drawElement(el);
+    if (typeof RT.drawRichText === 'function') RT.drawRichText(el);
     if (typeof drawFx === 'function') drawFx(el);
     if (el.locked) RT.drawLockBadge(el);
   }
