@@ -876,7 +876,7 @@ const S = {
   fill: 'transparent',
   fillStyle: 'hachure',
   strokeWidth: 2,
-  roughness: 1.5,
+  roughness: 1.7,
   opacity: 1,
   fontSize: 28,
   fontFamily: 'Caveat',
@@ -1029,6 +1029,7 @@ function makeChecklist(x, y, items) {
   el.stroke = S.ink;
   el.fill = 'transparent';
   el.w = 340;
+  el.rtl = true;
   return el;
 }
 function makeIcon(name, x, y, size) {
@@ -1044,7 +1045,7 @@ function makeImage(src, x, y, w, h) {
   el.fill = 'transparent';
   return el;
 }
-function bump(el) { el.v = (el.v || 0) + 1; el._cache = null; el._m = null; }
+function bump(el) { el.v = (el.v || 0) + 1; el._cache = null; el._m = null; el._bxc = null; }
 function bumpAll(list) { (list || S.elements).forEach(bump); }
 
 /* ------------------------------- text ---------------------------------- */
@@ -1222,21 +1223,59 @@ function requestRender() {
 
 /* ------------------------------ helpers -------------------------------- */
 function roughOpts(el) {
+  const sw = el.strokeWidth || 2;
+  const rgh = el.roughness == null ? 1.7 : el.roughness;
   const o = {
     stroke: el.stroke || '#1f2430',
-    strokeWidth: el.strokeWidth || 2,
-    roughness: el.roughness == null ? 1.5 : el.roughness,
-    bowing: 1.3,
+    strokeWidth: sw,
+    roughness: rgh,
+    bowing: 1.7,
+    maxRandomnessOffset: 2.6,
+    curveTightness: 0.2,
+    curveFitting: 0.95,
     seed: el.seed || 1,
     preserveVertices: false
   };
   if (el.fill && el.fill !== 'transparent') {
     o.fill = el.fill;
     o.fillStyle = el.fillStyle || 'hachure';
-    o.hachureGap = Math.max(4, (el.strokeWidth || 2) * 3.4);
-    o.fillWeight = Math.max(1, (el.strokeWidth || 2) * 0.6);
+    o.hachureGap = Math.max(5, Math.round(sw * 3.4));
+    o.hachureAngle = -41;
+    o.fillWeight = Math.max(1, sw * 0.6);
   }
   return o;
+}
+/* نقاط تعرّج للخطوط: بترسم الخط متعرج بإيد حر مش مستقيم (والرسم نفسه مش بيتأثر) */
+function roughWobblePts(pts, amp, seed) {
+  const out = [];
+  if (!pts || pts.length < 2) return out;
+  let k = 0;
+  const rnd = () => {
+    k++;
+    let h = Math.abs(Math.imul((seed || 1) + 7, 9301) + Math.imul(k, 49297) + 233280) % 233280;
+    return (h / 233280) * 2 - 1;
+  };
+  for (let i = 0; i < pts.length - 1; i++) {
+    const a = pts[i], b = pts[i + 1];
+    const dx = b.x - a.x, dy = b.y - a.y;
+    const len = Math.hypot(dx, dy) || 1;
+    const n = Math.max(1, Math.min(9, Math.round(len / 110)));
+    if (!i) out.push({ x: a.x, y: a.y });
+    for (let j = 1; j <= n; j++) {
+      const t = j / n;
+      const nx = -dy / len, ny = dx / len;
+      const off = j === n ? 0 : rnd() * amp;
+      out.push({ x: a.x + dx * t + nx * off, y: a.y + dy * t + ny * off });
+    }
+  }
+  return out;
+}
+/* يرسم حدود الشكل كخط متعرج يدوي (بيتفادى إن rough بيقلل التعرج على الخطوط الطويلة) */
+function roughOutline(gen, pts, o, seed) {
+  const amp = Math.min(5, (o.roughness || 0) * 1.4);
+  const loop = pts.concat([pts[0]]);
+  const wob = roughWobblePts(loop.map((q) => ({ x: q[0], y: q[1] })), amp, seed);
+  return gen.linearPath(wob.map((q) => [q.x, q.y]), o);
 }
 function opsToPath(c, ops) {
   for (const op of ops) {
@@ -1368,18 +1407,27 @@ function drawableFor(el) {
   const sets = [];
   const cx = el.x + el.w / 2, cy = el.y + el.h / 2;
   switch (el.type) {
-    case 'rect':
-      sets.push(gen.rectangle(el.x, el.y, el.w, el.h, o));
+    case 'rect': {
+      const pts = [[el.x, el.y], [el.x + el.w, el.y], [el.x + el.w, el.y + el.h], [el.x, el.y + el.h]];
+      if (o.fill) sets.push(gen.rectangle(el.x, el.y, el.w, el.h, { ...o, stroke: 'none' }));
+      sets.push(roughOutline(gen, pts, o, el.seed || 1));
       break;
+    }
     case 'ellipse':
       sets.push(gen.ellipse(cx, cy, el.w, el.h, o));
       break;
-    case 'diamond':
-      sets.push(gen.polygon([[cx, el.y], [el.x + el.w, cy], [cx, el.y + el.h], [el.x, cy]], o));
+    case 'diamond': {
+      const pts = [[cx, el.y], [el.x + el.w, cy], [cx, el.y + el.h], [el.x, cy]];
+      if (o.fill) sets.push(gen.polygon(pts, { ...o, stroke: 'none' }));
+      sets.push(roughOutline(gen, pts, o, (el.seed || 1) + 3));
       break;
+    }
     case 'line': case 'arrow': {
       const p = el.points;
-      for (let i = 0; i < p.length - 1; i++) sets.push(gen.line(p[i].x, p[i].y, p[i + 1].x, p[i + 1].y, o));
+      const amp = Math.min(6, (o.roughness || 0) * 1.7);
+      const wob = roughWobblePts(p, amp, el.seed || 1);
+      if (wob.length > 2) sets.push(gen.linearPath(wob.map((q) => [q.x, q.y]), o));
+      else for (let i = 0; i < p.length - 1; i++) sets.push(gen.line(p[i].x, p[i].y, p[i + 1].x, p[i + 1].y, o));
       if (el.type === 'arrow') {
         const a = p[p.length - 2], b = p[p.length - 1];
         const ang = Math.atan2(b.y - a.y, b.x - a.x);
@@ -1392,17 +1440,22 @@ function drawableFor(el) {
     }
     case 'table': {
       const xs = tableX(el), ys = tableY(el);
-      sets.push(gen.rectangle(el.x, el.y, el.w, el.h, { ...o, seed: (el.seed || 1) }));
-      for (let i = 1; i < el.cols; i++) sets.push(gen.line(xs[i], el.y, xs[i], el.y + el.h, { ...o, seed: (el.seed || 1) + i * 3, roughness: 0.6 }));
-      for (let j = 1; j < el.rows; j++) sets.push(gen.line(el.x, ys[j], el.x + el.w, ys[j], { ...o, seed: (el.seed || 1) + j * 5, roughness: 0.6 }));
+      const tpts = [[el.x, el.y], [el.x + el.w, el.y], [el.x + el.w, el.y + el.h], [el.x, el.y + el.h]];
+      if (o.fill) sets.push(gen.rectangle(el.x, el.y, el.w, el.h, { ...o, seed: (el.seed || 1), stroke: 'none' }));
+      sets.push(roughOutline(gen, tpts, { ...o, seed: (el.seed || 1) }, el.seed || 1));
+      const rr = Math.max(0.35, Math.min(1.4, (o.roughness || 0) * 0.75));
+      for (let i = 1; i < el.cols; i++) sets.push(gen.line(xs[i], el.y, xs[i], el.y + el.h, { ...o, seed: (el.seed || 1) + i * 3, roughness: rr }));
+      for (let j = 1; j < el.rows; j++) sets.push(gen.line(el.x, ys[j], el.x + el.w, ys[j], { ...o, seed: (el.seed || 1) + j * 5, roughness: rr }));
       break;
     }
     case 'checklist': {
-      layoutChecklist(el);
-      const box = el._m.boxSize;
+      const cm = layoutChecklist(el);
+      const box = cm.boxSize;
       el.items.forEach((it, i) => {
-        const y = el.y + el._m.offsets[i];
-        const bx = el.rtl ? el.x + el.w - box : el.x;
+        const row = cm.rows && cm.rows[i];
+        if (!row) return;
+        const y = row.top;
+        const bx = row.box ? row.box.x : (el.rtl ? el.x + el.w - box : el.x);
         sets.push(gen.rectangle(bx, y, box, box, { ...o, seed: (el.seed || 1) + i * 11, fill: undefined }));
         if (it.checked) {
           const s = { ...o, seed: (el.seed || 1) + i * 17, fill: undefined };
@@ -1726,6 +1779,7 @@ function render() {
 
   drawSelection();
   drawMarquee();
+  if (typeof updateNodeAddBtn === 'function') updateNodeAddBtn();
   updateZoomLabel();
 }
 function elBounds(el) {
@@ -2395,11 +2449,14 @@ window.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') { S.selection = []; afterChange(true); setTool('select'); closeModals(); return; }
   if (e.key === 'Enter' && S.selection.length === 1) {
     const el = getEl(S.selection[0]);
-    if (el && el.type === 'text') {
-      e.preventDefault();
-      if (e.ctrlKey || e.metaKey || !String(el.text || '').trim()) { startTextEdit(el); return; }
-      if (typeof addChildNode === 'function') { addChildNode(el); return; }
-      startTextEdit(el); return;
+    if (el && !el.link && el.type !== 'line' && el.type !== 'arrow' && el.type !== 'image') {
+      if (el.type === 'text') {
+        e.preventDefault();
+        if (e.ctrlKey || e.metaKey || !String(el.text || '').trim()) { startTextEdit(el); return; }
+        if (typeof addChildNode === 'function') { addChildNode(el); return; }
+        startTextEdit(el); return;
+      }
+      if (typeof addChildNode === 'function') { e.preventDefault(); addChildNode(el); return; }
     }
   }
   if (e.key.startsWith('Arrow') && S.selection.length) {
@@ -2536,8 +2593,8 @@ function defaultsPanel() {
   <h3>لون التعبئة / Fill</h3>${swatchRow(FILLS, S.fill, 'fill')}
   <h3>سماكة الخط / Stroke <b class="mini" id="swVal">${S.strokeWidth}</b></h3>
   <input type="range" min="1" max="8" step="0.5" value="${S.strokeWidth}" data-k="strokeWidth">
-  <h3>خشونة الرسم / Roughness</h3>
-  <input type="range" min="0" max="2.6" step="0.1" value="${S.roughness}" data-k="roughness">
+  <h3>خشونة الرسم / Roughness <b class="mini" id="rgVal">${S.roughness}</b></h3>
+  <input type="range" min="0" max="3" step="0.1" value="${S.roughness}" data-k="roughness">
   <h3>لون الكتابة / Text color</h3>${swatchRow(TEXT_COLORS, S.ink, 'ink')}
   <h3>الخط / Font</h3>
   <select data-k="fontFamily">${FONTS.map((f) => `<option value="${f.id}" ${f.id === S.fontFamily ? 'selected' : ''}>${f.ar}</option>`).join('')}</select>
@@ -2575,8 +2632,9 @@ function selectionPanel(sel) {
   </div>` : ''}
   <h3>سماكة الخط / Stroke <b class="mini" id="swVal">${one ? one.strokeWidth : S.strokeWidth}</b></h3>
   <input type="range" min="1" max="8" step="0.5" value="${one ? one.strokeWidth : S.strokeWidth}" data-k="strokeWidth">
-  <h3>خشونة الرسم / Roughness</h3>
-  <input type="range" min="0" max="2.6" step="0.1" value="${one ? one.roughness : S.roughness}" data-k="roughness">
+  <h3>خشونة الرسم / Roughness <b class="mini" id="rgVal">${one ? (one.roughness == null ? S.roughness : one.roughness) : S.roughness}</b></h3>
+  <input type="range" min="0" max="3" step="0.1" value="${one ? (one.roughness == null ? S.roughness : one.roughness) : S.roughness}" data-k="roughness">
+  <button class="btn ghost sm" data-act="sketchify" style="margin-top:8px">خشونة افتراضية / Sketch style</button>
   <h3>الشفافية / Opacity</h3>
   <input type="range" min="0.15" max="1" step="0.05" value="${one ? (one.opacity == null ? 1 : one.opacity) : 1}" data-k="opacity">
   ${isText ? `<h3>لون الكتابة / Text color</h3>${swatchRow(TEXT_COLORS, stroke, 'stroke')}
@@ -2623,7 +2681,9 @@ function selectionPanel(sel) {
   <div class="row wrap">
     <button class="btn ghost sm" data-act="addItem">+ بند</button>
     <button class="btn ghost sm" data-act="delItem">− بند</button>
-  </div>` : ''}
+    <button class="btn ghost sm" data-act="clNumber">${one.numbered ? '✓ ' : ''}ترقيم تلقائي / Numbers</button>
+  </div>
+  <p class="mini" style="margin-top:8px;line-height:1.7">دبل كليك على بند = تعديل · Enter = بند جديد · Shift+Enter = سطر جوه البند · Tab / Shift+Tab = مستوى أعمق/أعلى · Backspace في بند فاضي = يشيله · اسحب البند لترتيبه · اضغط المربع = تعليم</p>` : ''}
   <h3>ترتيب / Order</h3>
   <div class="row wrap">
     <button class="btn ghost sm" data-act="front">للأمام</button>
@@ -2680,6 +2740,20 @@ function onPanelClick(e) {
     if (act === 'closePanel') { panelClosed = true; refreshProps(); return; }
     if (act === 'delete') return deleteSelection();
     if (act === 'duplicate') return duplicateSelection();
+    if (act === 'sketchify') {
+      History.push();
+      const list = selectedEls();
+      (list.length ? list : S.elements).forEach((el) => {
+        el.roughness = 1.7;
+        if (el.fill && el.fill !== 'transparent') el.fillStyle = 'hachure';
+        if (el.type === 'text' && el.bm && el.bm.box) el.bm.rough = 1.7;
+        bump(el);
+      });
+      afterChange(true);
+      refreshProps();
+      toast('رجع ستايل الخربشة / Sketch style restored');
+      return;
+    }
     if (act === 'front') { History.push(); return bringToFront(); }
     if (act === 'back') { History.push(); return sendToBack(); }
     if (act === 'fsUp' || act === 'fsDown') {
@@ -2731,9 +2805,14 @@ function onPanelClick(e) {
       el.cols--; el.w -= el.colW.pop(); el.cells.forEach((r) => r.pop()); bump(el);
     }
     if (act === 'addItem') {
-      el.items.push({ text: 'بند جديد / New item', checked: false });
+      const lvl = el.items.length ? (el.items[el.items.length - 1].level || 0) : 0;
+      el.items.push({ text: '', checked: false, level: lvl });
       bump(el);
+      afterChange(true);
+      if (typeof editChecklistItem === 'function') editChecklistItem(el, el.items.length - 1, {});
+      return;
     }
+    if (act === 'clNumber') { el.numbered = !el.numbered; bump(el); }
     if (act === 'delItem' && el.items.length > 1) { el.items.pop(); bump(el); }
     afterChange(true);
     return;
@@ -2747,6 +2826,8 @@ function onPanelInput(e) {
     applyProp(t.dataset.k, t.value);
     const lbl = $('#swVal');
     if (lbl && t.dataset.k === 'strokeWidth') lbl.textContent = t.value;
+    const rg = $('#rgVal');
+    if (rg && t.dataset.k === 'roughness') rg.textContent = t.value;
     if (t.dataset.k === 'fontSize') {
       const fs = $('#fsVal'); if (fs) fs.textContent = t.value + 'px';
       const tf = $('#tfVal'); if (tf) tf.textContent = t.value + 'px';
@@ -7445,8 +7526,8 @@ function linkEls(a, b, opts) {
   const pa = elCenter(a), pb = elCenter(b);
   const ar = makeLine(pa.x, pa.y, pb.x, pb.y, true);
   ar.link = { a: a.id, b: b.id };
-  ar.strokeWidth = opts.strokeWidth || 1.6;
-  ar.roughness = 0.8;
+  ar.strokeWidth = opts.strokeWidth || 1.8;
+  ar.roughness = opts.roughness || 1.6;
   if (!ar.points) ar.points = [{ x: pa.x, y: pa.y }, { x: pb.x, y: pb.y }];
   S.elements.push(ar);
   bmx(b).parent = a.id;
@@ -7551,19 +7632,30 @@ function preDraw(el) {
   if (el.type === 'text' && el.bm && el.bm.box && !el._editing) {
     const pad = el.bm.pad == null ? 13 : el.bm.pad;
     const x = el.x - pad, y = el.y - pad * 0.85, w = el.w + pad * 2, h = el.h + pad * 1.7;
-    ctx.save();
-    ctx.fillStyle = el.bm.fill || '#ffffff';
-    rrPath(ctx, x, y, w, h, el.bm.round == null ? 14 : el.bm.round);
-    ctx.fill();
-    ctx.strokeStyle = el.bm.border || hexA(el.stroke, 0.5);
-    ctx.lineWidth = el.bm.borderW || 1.6;
-    ctx.stroke();
+    const fill = el.bm.fill || '#ffffff';
+    const rgh = el.bm.rough == null ? (el.roughness == null ? 1.7 : el.roughness) : el.bm.rough;
+    const bw = el.bm.borderW || 1.8;
+    const key = [x, y, w, h, fill, el.stroke, el.bm.border, bw, rgh, el.seed, el.v].join('|');
+    if (!el._bxc || el._bxc.key !== key) {
+      const bo = roughOpts({
+        stroke: el.bm.border || el.stroke,
+        strokeWidth: bw,
+        roughness: rgh,
+        seed: (el.seed || 1) + 5,
+        fill: fill,
+        fillStyle: 'solid'
+      });
+      bo.fillWeight = Math.max(1, bw * 0.6);
+      el._bxc = { key: key, opt: bo, sets: [rough.generator().rectangle(x, y, w, h, bo)] };
+    }
+    for (const d of el._bxc.sets) drawDrawable(ctx, d, el._bxc.opt);
     if (el.bm.accent) {
+      ctx.save();
       ctx.fillStyle = el.bm.accent;
       rrPath(ctx, x, y, w, 4 / Math.max(S.camera.zoom, 0.2), 2);
       ctx.fill();
+      ctx.restore();
     }
-    ctx.restore();
   }
   if (el.bm && el.bm.frame) {
     ctx.save();
@@ -9682,15 +9774,34 @@ function quickAdd() {
 }
 
 /* ---------------------------- child creation ---------------------------- */
+function freeSpotNear(parent, w, h) {
+  const pb = elBounds(parent);
+  const gapX = 96, gapY = 24;
+  const boxes = S.elements.filter((e) => e !== parent && !e.link && !(e.bm && e.bm.frame)).map((e) => elBounds(e));
+  const overlaps = (r) => boxes.some((b) => !(b.x + b.w < r.x - 16 || b.x > r.x + r.w + 16 || b.y + b.h < r.y - 16 || b.y > r.y + r.h + 16));
+  const cands = [];
+  const midY = pb.y + pb.h / 2 - h / 2;
+  for (let k = 0; k < 14; k++) cands.push({ x: pb.x + pb.w + gapX, y: midY + k * (h + gapY) });
+  for (let k = 1; k < 14; k++) cands.push({ x: pb.x + pb.w + gapX, y: midY - k * (h + gapY) });
+  for (let k = 0; k < 14; k++) cands.push({ x: pb.x - w - gapX, y: midY + k * (h + gapY) });
+  for (let k = 1; k < 14; k++) cands.push({ x: pb.x - w - gapX, y: midY - k * (h + gapY) });
+  for (let k = 0; k < 10; k++) {
+    const dx = (k % 2 ? -1 : 1) * Math.ceil(k / 2) * (w + gapX);
+    cands.push({ x: pb.x + pb.w / 2 - w / 2 + dx, y: pb.y + pb.h + gapY + 46 });
+  }
+  for (const c of cands) {
+    if (!overlaps({ x: c.x, y: c.y, w: w, h: h })) return c;
+  }
+  return cands[0];
+}
 function addChildNode(parent, text) {
   if (!parent) { const s = selectedEls()[0]; parent = s; }
   if (!parent) return null;
   History.push();
-  const pb = elBounds(parent);
-  const kids = childrenOf(parent.id);
   const el = makeNode(text || 'فكرة جديدة', { size: 20, maxW: 200 });
-  el.x = pb.x + pb.w + 100;
-  el.y = pb.y + kids.length * 90;
+  const spot = freeSpotNear(parent, el.w + 26, el.h + 26);
+  el.x = Math.round(spot.x);
+  el.y = Math.round(spot.y);
   S.elements.push(el);
   linkEls(parent, el);
   S.selection = [el.id];
@@ -10236,5 +10347,488 @@ function renderSavedTemplates() {
 })();
 
 </script>
+
+<script>
+'use strict';
+/* =========================================================================
+   nodeadd.js : زر «+» حول الشكل لإضافة عقدة متصلة بسهم متعرج
+   ========================================================================= */
+(function () {
+  var btn = null;
+  function ensureBtn() {
+    if (btn && document.body.contains(btn)) return btn;
+    btn = document.createElement('button');
+    btn.id = 'nodeAddBtn';
+    btn.type = 'button';
+    btn.hidden = true;
+    btn.title = 'عقدة جديدة متصلة / Add connected node';
+    btn.setAttribute('aria-label', 'إضافة عقدة متصلة');
+    btn.textContent = '+';
+    btn.style.cssText = [
+      'position:fixed', 'z-index:26', 'width:30px', 'height:30px', 'padding:0',
+      'border-radius:50%', 'border:1.5px solid #2f6feb', 'background:#fff',
+      'color:#2f6feb', 'font:700 19px/1 Cairo, system-ui, sans-serif',
+      'display:flex', 'align-items:center', 'justify-content:center',
+      'box-shadow:0 3px 10px rgba(20,30,60,.18)', 'cursor:pointer',
+      'transition:transform .12s ease, background .12s ease', 'transform:translate(-50%,-50%)'
+    ].join(';');
+    btn.addEventListener('mouseenter', function () { btn.style.background = '#eaf1ff'; btn.style.transform = 'translate(-50%,-50%) scale(1.08)'; });
+    btn.addEventListener('mouseleave', function () { btn.style.background = '#fff'; btn.style.transform = 'translate(-50%,-50%)'; });
+    btn.addEventListener('mousedown', function (e) { e.stopPropagation(); });
+    btn.addEventListener('click', function (e) {
+      e.preventDefault(); e.stopPropagation();
+      var sel = (typeof S !== 'undefined' && S.selection) ? S.selection : [];
+      if (sel.length !== 1 || typeof addChildNode !== 'function') return;
+      var el = getEl(sel[0]);
+      if (!el) return;
+      addChildNode(el);
+      updateNodeAddBtn();
+    });
+    document.body.appendChild(btn);
+    return btn;
+  }
+  window.updateNodeAddBtn = function updateNodeAddBtn() {
+    var b = ensureBtn();
+    try {
+      var sel = (S && S.selection) || [];
+      var show = sel.length === 1;
+      if (typeof editing !== 'undefined' && editing) show = false;
+      var el = show ? getEl(sel[0]) : null;
+      if (el && (el.link || el.type === 'line' || el.type === 'arrow' || el.type === 'image')) show = false;
+      if (typeof startOpen === 'function' && startOpen()) show = false;
+      if (typeof anyModalOpen === 'function' && anyModalOpen()) show = false;
+      if (!el) show = false;
+      if (!show) { b.hidden = true; return; }
+      var bb = elBounds(el);
+      if (el.type === 'text' && el.bm && el.bm.box) {
+        var pad = el.bm.pad == null ? 13 : el.bm.pad;
+        bb = { x: bb.x - pad, y: bb.y - pad * 0.85, w: bb.w + pad * 2, h: bb.h + pad * 1.7 };
+      }
+      var p = worldToScreen(bb.x + bb.w, bb.y + bb.h / 2);
+      var x = p.x + 22, y = p.y;
+      if (x > VW - 18) x = worldToScreen(bb.x, bb.y + bb.h / 2).x - 22;
+      if (y < 22) y = 22;
+      if (y > VH - 22) y = VH - 22;
+      b.style.left = Math.round(x) + 'px';
+      b.style.top = Math.round(y) + 'px';
+      b.hidden = false;
+    } catch (err) { b.hidden = true; }
+  };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { ensureBtn(); });
+  else ensureBtn();
+})();
+</script>
+<script>
+'use strict';
+/* =========================================================================
+   cl-edit.js : تعديل القوائم (checklist) زي أي محرر
+   بنود متداخلة (Tab/Shift+Tab) · Enter بند جديد · Shift+Enter سطر جوه البند
+   Backspace/Delete بيدمج · سحب لإعادة الترتيب · زر حذف لكل بند · ترقيم تلقائي
+   ========================================================================= */
+(function () {
+  const CL_FS = (el) => el.fontSize || 22;
+  const CL_FONT = (el) => '400 ' + CL_FS(el) + 'px "' + el.fontFamily + '", "Caveat", cursive';
+
+  function clNorm(el) {
+    if (!Array.isArray(el.items)) el.items = [];
+    el.items.forEach((it) => {
+      if (typeof it.level !== 'number' || !isFinite(it.level)) it.level = 0;
+      if (typeof it.text !== 'string') it.text = it.text == null ? '' : String(it.text);
+    });
+    return el.items;
+  }
+
+  function clLayout(el) {
+    clNorm(el);
+    const F = CL_FS(el);
+    const key = [el.v, el.x, el.y, el.w, F, el.rtl ? 1 : 0, el.numbered ? 1 : 0, el.items.length].join('|');
+    if (el._m && el._m.key === key) return el._m;
+    const font = CL_FONT(el);
+    const box = Math.round(F * 0.95);
+    const gap = Math.round(F * 0.5);
+    const unit = Math.round(F * 1.25);
+    const numW = el.numbered ? Math.round(F * 1.45) : 0;
+    const lh = Math.round(F * 1.35);
+    const rows = [];
+    const counters = [];
+    let y = 0;
+    el.items.forEach((it, i) => {
+      const lvl = Math.max(0, Math.min(6, it.level || 0));
+      counters[lvl] = (counters[lvl] || 0) + 1;
+      counters.length = lvl + 1;
+      const indent = lvl * unit;
+      const textW = Math.max(60, el.w - indent - box - gap - numW - 10);
+      const lines = wrapInWidth(it.text === '' ? ' ' : it.text, textW, font);
+      const top = el.y + y;
+      const bx = el.rtl ? (el.x + el.w - box - numW - indent) : (el.x + indent + numW);
+      const numX = el.rtl ? (el.x + el.w - numW - indent) : (el.x + indent);
+      const textX = el.rtl ? bx - gap : bx + box + gap;
+      const rowH = Math.max(box, lines.length * lh);
+      rows.push({
+        i: i, lvl: lvl, lines: lines, textW: textW, indent: indent,
+        box: { x: bx, y: top, s: box }, numX: numX, num: counters.slice(0, lvl + 1).map((c) => (c == null ? 1 : c)).join('.'),
+        textX: textX, top: top, h: rowH
+      });
+      y += rowH + Math.round(F * 0.42);
+    });
+    el.h = Math.max(y - F * 0.42, box);
+    el._m = { key: key, v: el.v, boxSize: box, gap: gap, lh: lh, rows: rows, total: y, numW: numW, unit: unit, font: font };
+    return el._m;
+  }
+
+  function clDelSpot(el, row) {
+    const m = clLayout(el);
+    const wx = el.rtl ? el.x + 11 : el.x + el.w - 11;
+    return worldToScreen(wx, row.top + Math.min(row.h, m.boxSize) / 2);
+  }
+
+  function clDrawText(el) {
+    const m = clLayout(el);
+    const F = CL_FS(el);
+    ctx.save();
+    ctx.textBaseline = 'top';
+    el.items.forEach((it, i) => {
+      const r = m.rows[i];
+      if (!r) return;
+      if (el.numbered) {
+        ctx.save();
+        ctx.font = '700 ' + Math.round(F * 0.82) + 'px "Cairo", "Aref Ruqaa", sans-serif';
+        ctx.fillStyle = el.stroke;
+        ctx.globalAlpha = (it.checked ? 0.5 : 0.85) * (el.opacity == null ? 1 : el.opacity);
+        ctx.direction = 'ltr';
+        ctx.textAlign = el.rtl ? 'left' : 'right';
+        ctx.fillText(r.num, el.rtl ? r.numX + 3 : r.numX + m.numW - 3, r.top + 2);
+        ctx.restore();
+      }
+      if (typeof editing !== 'undefined' && editing && editing.cl && editing.el === el && editing.item === i) return;
+      const dir = isArabic(it.text) ? 'rtl' : 'ltr';
+      const align = el.rtl ? 'right' : 'left';
+      ctx.save();
+      ctx.font = m.font;
+      ctx.fillStyle = el.stroke;
+      ctx.globalAlpha = (it.checked ? 0.55 : 1) * (el.opacity == null ? 1 : el.opacity);
+      ctx.direction = dir;
+      ctx.textAlign = align;
+      let cy = r.top + 1;
+      for (const line of r.lines) {
+        ctx.fillText(line, r.textX, cy);
+        if (it.checked) {
+          const w = ctx.measureText(line).width;
+          const sx = align === 'right' ? r.textX - w : r.textX;
+          ctx.save();
+          ctx.globalAlpha = 0.5 * (el.opacity == null ? 1 : el.opacity);
+          ctx.fillRect(sx, cy + m.lh * 0.52, w, Math.max(1, Math.round(F * 0.06)));
+          ctx.restore();
+        }
+        cy += m.lh;
+      }
+      ctx.restore();
+    });
+    ctx.restore();
+  }
+
+  /* ---------- hook the renderer ---------- */
+  layoutChecklist = clLayout;
+  drawChecklistText = clDrawText;
+  checkboxHit = function (el, x, y) {
+    const m = clLayout(el);
+    for (let i = 0; i < m.rows.length; i++) {
+      const b = m.rows[i].box;
+      if (x >= b.x - 5 && x <= b.x + b.s + 5 && y >= b.y - 5 && y <= b.y + b.s + 5) return i;
+    }
+    return -1;
+  };
+  checklistItemAt = function (el, x, y) {
+    const m = clLayout(el);
+    for (let i = 0; i < m.rows.length; i++) {
+      const r = m.rows[i];
+      if (y >= r.top - 4 && y <= r.top + r.h + 8) return i;
+    }
+    return -1;
+  };
+
+  /* ---------- item editor ---------- */
+  function clFinish(save) {
+    const cur = editing;
+    if (!cur || !cur.cl) return false;
+    const el = cur.el, i = cur.item, ta = cur.ta;
+    if (save && el.items[i]) {
+      el.items[i].text = ta.value.replace(/\r\n?/g, '\n');
+      if (!el.items[i].text.trim() && el.items.length > 1) el.items.splice(i, 1);
+    }
+    editing = null;
+    el._editing = false;
+    ta.remove();
+    bump(el);
+    return true;
+  }
+  window.clFinish = clFinish;
+
+  function editItem(el, i, opts) {
+    opts = opts || {};
+    clNorm(el);
+    if (!el.items.length) el.items.push({ text: '', checked: false, level: 0 });
+    i = Math.max(0, Math.min(el.items.length - 1, i));
+    if (editing) { if (editing.cl) clFinish(true); else if (typeof commitEdit === 'function') commitEdit(); }
+    const m = clLayout(el);
+    const r = m.rows[i];
+    if (!r) return;
+    const z = Math.max(S.camera.zoom, 0.15);
+    const ta = document.createElement('textarea');
+    ta.className = 'inline-editor';
+    ta.value = opts.value != null ? opts.value : (el.items[i].text || '');
+    const arabic = isArabic(ta.value);
+    ta.dir = arabic ? 'rtl' : 'ltr';
+    ta.style.color = el.stroke || S.ink;
+    ta.style.caretColor = el.stroke || S.ink;
+    const left = el.rtl ? r.textX - r.textW : r.textX;
+    const p = worldToScreen(left, r.top);
+    ta.style.left = Math.round(p.x) + 'px';
+    ta.style.top = Math.round(p.y) + 'px';
+    ta.style.width = Math.max(90, r.textW * z + 16) + 'px';
+    ta.style.fontSize = (CL_FS(el) * z) + 'px';
+    ta.style.fontFamily = '"' + el.fontFamily + '", "Caveat", cursive';
+    ta.style.fontWeight = el.fontWeight || 400;
+    ta.style.lineHeight = '1.3';
+    ta.style.textAlign = el.rtl ? 'right' : 'left';
+    ta.style.padding = '0 2px';
+    editorHost.appendChild(ta);
+    editing = { el: el, item: i, cl: true, ta: ta };
+    el._editing = true;
+    requestRender();
+    ta.focus();
+    autoGrow(ta);
+    const caret = opts.caret != null ? opts.caret : (opts.caretEnd ? ta.value.length : ta.value.length);
+    try { ta.setSelectionRange(caret, caret); } catch (err) { /* ignore */ }
+
+    ta.addEventListener('input', () => {
+      autoGrow(ta);
+      el.items[i].text = ta.value.replace(/\r\n?/g, '\n');
+      bump(el);
+      requestRender();
+    });
+
+    ta.addEventListener('keydown', (ev) => {
+      ev.stopPropagation();
+      const val = ta.value;
+      if (ev.key === 'Escape') {
+        ev.preventDefault();
+        clFinish(true);
+        afterChange(true);
+        return;
+      }
+      if (ev.key === 'Enter' && !ev.shiftKey && !ev.altKey) {
+        ev.preventDefault();
+        const pos = ta.selectionStart == null ? val.length : ta.selectionStart;
+        const before = val.slice(0, pos), after = val.slice(pos);
+        el.items[i].text = before;
+        const lvl = el.items[i].level || 0;
+        clFinish(false);
+        el.items.splice(i + 1, 0, { text: after, checked: false, level: lvl });
+        bump(el);
+        afterChange(true);
+        editItem(el, i + 1, { caret: 0 });
+        return;
+      }
+      if (ev.key === 'Tab') {
+        ev.preventDefault();
+        const delta = ev.shiftKey ? -1 : 1;
+        el.items[i].level = Math.max(0, Math.min(6, (el.items[i].level || 0) + delta));
+        el.items[i].text = val;
+        const pos = ta.selectionStart;
+        bump(el);
+        clFinish(false);
+        afterChange(true);
+        editItem(el, i, { caret: pos });
+        return;
+      }
+      if (ev.key === 'Backspace' || ev.key === 'Delete') {
+        const pos = ta.selectionStart, pos2 = ta.selectionEnd;
+        const atStart = ev.key === 'Backspace' && pos === 0 && pos2 === 0;
+        const atEnd = ev.key === 'Delete' && pos === val.length && pos2 === val.length;
+        if (!atStart && !atEnd) return;
+        ev.preventDefault();
+        el.items[i].text = val;
+        if (!val.trim()) {
+          if (el.items.length > 1) {
+            clFinish(false);
+            el.items.splice(i, 1);
+            bump(el);
+            afterChange(true);
+            editItem(el, i > 0 ? i - 1 : 0, { caretEnd: true });
+          } else if ((el.items[i].level || 0) > 0) {
+            el.items[i].level--;
+            bump(el);
+            afterChange(true);
+            editItem(el, i, { caret: 0 });
+          }
+          return;
+        }
+        if (i > 0) {
+          const prev = el.items[i - 1];
+          const joinAt = (prev.text || '').length;
+          prev.text = (prev.text || '') + val;
+          clFinish(false);
+          el.items.splice(i, 1);
+          bump(el);
+          afterChange(true);
+          editItem(el, i - 1, { caret: joinAt });
+        }
+        return;
+      }
+      if (ev.key === 'ArrowUp' && ta.selectionStart === 0 && i > 0) {
+        ev.preventDefault();
+        el.items[i].text = val;
+        clFinish(false);
+        editItem(el, i - 1, { caretEnd: true });
+        return;
+      }
+      if (ev.key === 'ArrowDown' && ta.selectionStart === val.length && i < el.items.length - 1) {
+        ev.preventDefault();
+        el.items[i].text = val;
+        clFinish(false);
+        editItem(el, i + 1, { caretEnd: true });
+      }
+    }, true);
+
+    ta.addEventListener('paste', (ev) => {
+      const dt = ev.clipboardData || window.clipboardData;
+      const txt = dt ? dt.getData('text') : '';
+      if (!txt || !/[\r\n]/.test(txt)) return;
+      ev.preventDefault();
+      const clean = txt.replace(/\r\n?/g, '\n').split('\n')
+        .map((s) => s.replace(/^\s*(?:[-*•+]|\d+[.)\-]|[a-zA-Z][.)])\s+/, '').replace(/\s+$/, ''))
+        .filter((s) => s.trim().length);
+      if (!clean.length) return;
+      const pos = ta.selectionStart == null ? ta.value.length : ta.selectionStart;
+      const head = ta.value.slice(0, pos) + clean[0];
+      el.items[i].text = head;
+      const lvl = el.items[i].level || 0;
+      clFinish(false);
+      const extra = clean.slice(1).map((t) => ({ text: t, checked: false, level: lvl }));
+      el.items.splice.apply(el.items, [i + 1, 0].concat(extra));
+      bump(el);
+      afterChange(true);
+      editItem(el, i + extra.length, { caretEnd: true });
+    });
+
+    ta.addEventListener('blur', () => { if (editing && editing.ta === ta) { clFinish(true); afterChange(true); } });
+  }
+  window.editChecklistItem = editItem;
+
+  const _startTextEdit = window.startTextEdit;
+  window.startTextEdit = function (el, opts) {
+    if (el && el.type === 'checklist' && opts && opts.item != null) {
+      editItem(el, opts.item, { value: opts.value });
+      return;
+    }
+    return _startTextEdit(el, opts);
+  };
+
+  /* ---------- delete buttons + drag reorder ---------- */
+  const _drawSelection = window.drawSelection;
+  window.drawSelection = function () {
+    _drawSelection();
+    const sel = selectedEls();
+    if (sel.length !== 1) return;
+    const el = sel[0];
+    if (!el || el.type !== 'checklist') return;
+    const m = clLayout(el);
+    ctx.save();
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    m.rows.forEach((r) => {
+      const p = clDelSpot(el, r);
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, 9, 0, Math.PI * 2);
+      ctx.fillStyle = '#fff';
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(224,49,49,.85)';
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(p.x - 3.4, p.y - 3.4); ctx.lineTo(p.x + 3.4, p.y + 3.4);
+      ctx.moveTo(p.x + 3.4, p.y - 3.4); ctx.lineTo(p.x - 3.4, p.y + 3.4);
+      ctx.strokeStyle = '#e03131';
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
+    });
+    ctx.restore();
+  };
+
+  let clDrag = null;
+  function clIndexAtY(el, wy) {
+    const m = clLayout(el);
+    let best = 0, bestD = Infinity;
+    m.rows.forEach((r, k) => {
+      const c = r.top + r.h / 2;
+      const d = Math.abs(c - wy);
+      if (d < bestD) { bestD = d; best = k; }
+    });
+    return best;
+  }
+
+  window.addEventListener('pointerdown', (ev) => {
+    if (ev.target !== canvas) return;
+    if (S.tool !== 'select' || ev.button !== 0) return;
+    if (typeof editing !== 'undefined' && editing) return;
+    if (typeof anyModalOpen === 'function' && anyModalOpen()) return;
+    if (typeof startOpen === 'function' && startOpen()) return;
+    const w = screenToWorld(ev.clientX, ev.clientY);
+    const el = hitTop(w.x, w.y, 9 / S.camera.zoom);
+    if (!el || el.type !== 'checklist') return;
+    const selectedOne = S.selection.length === 1 && S.selection[0] === el.id;
+    if (selectedOne) {
+      const m = clLayout(el);
+      for (let i = 0; i < m.rows.length; i++) {
+        const p = clDelSpot(el, m.rows[i]);
+        if (Math.hypot(p.x - ev.clientX, p.y - ev.clientY) < 12) {
+          ev.preventDefault(); ev.stopPropagation();
+          History.push();
+          el.items.splice(i, 1);
+          if (!el.items.length) el.items.push({ text: '', checked: false, level: 0 });
+          bump(el);
+          afterChange(true);
+          return;
+        }
+      }
+    }
+    if (!selectedOne) return;
+    if (checkboxHit(el, w.x, w.y) >= 0) return;
+    const idx = checklistItemAt(el, w.x, w.y);
+    if (idx < 0) return;
+    ev.preventDefault(); ev.stopPropagation();
+    History.push();
+    clDrag = { el: el, cur: idx, y: ev.clientY };
+    canvas.style.cursor = 'grabbing';
+  }, true);
+
+  window.addEventListener('pointermove', (ev) => {
+    if (!clDrag) return;
+    ev.preventDefault();
+    ev.stopPropagation();
+    const el = clDrag.el;
+    const w = screenToWorld(ev.clientX, ev.clientY);
+    const to = clIndexAtY(el, w.y);
+    if (to !== clDrag.cur && to >= 0 && to < el.items.length) {
+      const it = el.items.splice(clDrag.cur, 1)[0];
+      el.items.splice(to, 0, it);
+      clDrag.cur = to;
+      bump(el);
+      afterChange(false);
+    }
+  }, true);
+
+  window.addEventListener('pointerup', (ev) => {
+    if (!clDrag) return;
+    ev.preventDefault();
+    ev.stopPropagation();
+    clDrag = null;
+    canvas.style.cursor = 'default';
+    requestRender();
+    afterChange(true);
+  }, true);
+})();
+</script>
 </body>
+
 </html>
