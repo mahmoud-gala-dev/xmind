@@ -1169,6 +1169,7 @@ function deleteSelection() {
   History.push();
   S.elements = S.elements.filter((e) => !ids.includes(e.id));
   S.elements = S.elements.filter((e) => !(e.type === 'text' && e.attachedTo && !getEl(e.attachedTo)));
+  S.elements = S.elements.filter((e) => !(e.link && (!getEl(e.link.a) || !getEl(e.link.b))));
   S.selection = [];
   afterChange(true);
 }
@@ -7623,10 +7624,21 @@ function preDraw(el) {
   if (el.link) {
     const a = getEl(el.link.a), b = getEl(el.link.b);
     if (a && b) {
-      const pa = edgePoint(a, b), pb = edgePoint(b, a);
-      el.points = [pa, pb];
-      el.x = Math.min(pa.x, pb.x); el.y = Math.min(pa.y, pb.y);
-      el.w = Math.abs(pb.x - pa.x); el.h = Math.abs(pb.y - pa.y);
+      let pts;
+      if (typeof linkPathPoints === 'function' && el.link.route !== 'straight') pts = linkPathPoints(a, b, el);
+      if (!pts || !pts.length) pts = [edgePoint(a, b), edgePoint(b, a)];
+      const oldPts = el.points;
+      let moved = !oldPts || oldPts.length !== pts.length;
+      if (!moved) {
+        for (let i = 0; i < pts.length; i++) {
+          if (Math.abs(oldPts[i].x - pts[i].x) > 0.01 || Math.abs(oldPts[i].y - pts[i].y) > 0.01) { moved = true; break; }
+        }
+      }
+      el.points = pts;
+      if (moved) { el._cache = null; el.v = (el.v || 0) + 1; }
+      let x1 = Infinity, y1 = Infinity, x2 = -Infinity, y2 = -Infinity;
+      for (const q of pts) { x1 = Math.min(x1, q.x); y1 = Math.min(y1, q.y); x2 = Math.max(x2, q.x); y2 = Math.max(y2, q.y); }
+      el.x = x1; el.y = y1; el.w = Math.max(1, x2 - x1); el.h = Math.max(1, y2 - y1);
     }
   }
   if (el.type === 'text' && el.bm && el.bm.box && !el._editing) {
@@ -9776,7 +9788,7 @@ function quickAdd() {
 /* ---------------------------- child creation ---------------------------- */
 function freeSpotNear(parent, w, h) {
   const pb = elBounds(parent);
-  const gapX = 96, gapY = 24;
+  const gapX = 190, gapY = 32;
   const boxes = S.elements.filter((e) => e !== parent && !e.link && !(e.bm && e.bm.frame)).map((e) => elBounds(e));
   const overlaps = (r) => boxes.some((b) => !(b.x + b.w < r.x - 16 || b.x > r.x + r.w + 16 || b.y + b.h < r.y - 16 || b.y > r.y + r.h + 16));
   const cands = [];
@@ -10394,6 +10406,7 @@ function renderSavedTemplates() {
       var show = sel.length === 1;
       if (typeof editing !== 'undefined' && editing) show = false;
       var el = show ? getEl(sel[0]) : null;
+      if (el && S.elements.indexOf(el) < 0) el = null;
       if (el && (el.link || el.type === 'line' || el.type === 'arrow' || el.type === 'image')) show = false;
       if (typeof startOpen === 'function' && startOpen()) show = false;
       if (typeof anyModalOpen === 'function' && anyModalOpen()) show = false;
@@ -10829,6 +10842,111 @@ function renderSavedTemplates() {
   }, true);
 })();
 </script>
+
+<script>
+'use strict';
+/* =========================================================================
+   link-route.js : مسار السهم بيتلف حوالين الصناديق (مش بيقطع أي شكل)
+   ========================================================================= */
+(function () {
+  function segRect(p1, p2, r, pad) {
+    pad = pad || 0;
+    const x1 = p1.x, y1 = p1.y, x2 = p2.x, y2 = p2.y;
+    const rx = r.x - pad, ry = r.y - pad, rw = r.w + pad * 2, rh = r.h + pad * 2;
+    const dx = x2 - x1, dy = y2 - y1;
+    let t0 = 0, t1 = 1;
+    const ps = [-dx, dx, -dy, dy];
+    const qs = [x1 - rx, rx + rw - x1, y1 - ry, ry + rh - y1];
+    for (let i = 0; i < 4; i++) {
+      if (Math.abs(ps[i]) < 1e-9) { if (qs[i] < 0) return false; }
+      else {
+        const t = qs[i] / ps[i];
+        if (ps[i] < 0) { if (t > t1) return false; if (t > t0) t0 = t; }
+        else { if (t < t0) return false; if (t < t1) t1 = t; }
+      }
+    }
+    return true;
+  }
+  function linkBounds(el) {
+    const b = elBounds(el);
+    if (el.type === 'text' && el.bm && el.bm.box) {
+      const pad = el.bm.pad == null ? 13 : el.bm.pad;
+      return { x: b.x - pad, y: b.y - pad * 0.85, w: b.w + pad * 2, h: b.h + pad * 1.7 };
+    }
+    return b;
+  }
+  function obstacles(a, b) {
+    const out = [];
+    for (const e of S.elements) {
+      if (e === a || e === b) continue;
+      if (e.link) continue;
+      if (e.bm && e.bm.frame) continue;
+      if (e.type === 'line' || e.type === 'arrow' || e.type === 'freedraw' || e.type === 'image') continue;
+      if (!elText(e) && e.type !== 'rect' && e.type !== 'ellipse' && e.type !== 'diamond' && e.type !== 'table' && e.type !== 'checklist' && e.type !== 'icon') continue;
+      out.push(linkBounds(e));
+    }
+    return out;
+  }
+  function clear(pts, obs, pad) {
+    for (let i = 0; i < pts.length - 1; i++) {
+      for (const r of obs) if (segRect(pts[i], pts[i + 1], r, pad)) return false;
+    }
+    return true;
+  }
+  window.linkPathPoints = function (a, b, ar) {
+    const A = linkBounds(a), B = linkBounds(b);
+    const ac = { x: A.x + A.w / 2, y: A.y + A.h / 2 };
+    const bc = { x: B.x + B.w / 2, y: B.y + B.h / 2 };
+    const obs = obstacles(a, b);
+    const right = bc.x >= ac.x;
+    let sibs = (typeof childrenOf === 'function') ? childrenOf(a.id).slice() : [];
+    sibs.sort((p, q) => linkBounds(p).y - linkBounds(q).y);
+    if (sibs.indexOf(b) < 0) sibs.push(b);
+    if (sibs.length <= 1) {
+      const band = [];
+      for (const e of S.elements) {
+        if (e.link || e === a || e === b) continue;
+        const r = linkBounds(e);
+        if (right ? (r.x > A.x + A.w - 4 && Math.abs(r.x - B.x) < 46) : (r.x + r.w < A.x + 4 && Math.abs(r.x + r.w - (B.x + B.w)) < 46)) band.push(e);
+      }
+      band.push(b);
+      band.sort((p, q) => linkBounds(p).y - linkBounds(q).y);
+      sibs = band;
+    }
+    const idx = Math.max(0, sibs.indexOf(b));
+    const n = Math.max(1, sibs.length);
+    const frac = (idx + 1) / (n + 1);
+    const exitAt = (y) => (right ? { x: A.x + A.w, y: y } : { x: A.x, y: y });
+    const entryAt = (y) => (right ? { x: B.x, y: y } : { x: B.x + B.w, y: y });
+    const exY = A.y + Math.max(5, Math.min(A.h - 5, A.h * frac));
+    const enY = bc.y;
+    const straight = [exitAt(ac.y), entryAt(enY)];
+    const isNode = (a.type === 'text' && a.bm && a.bm.box) || (b.type === 'text' && b.bm && b.bm.box);
+    if (!isNode && clear(straight, obs, 7)) return straight;
+    const gapLo = right ? A.x + A.w : B.x + B.w;
+    const gapHi = right ? B.x : A.x;
+    const gap = Math.max(20, gapHi - gapLo);
+    const own = n > 1 ? idx / (n - 1) : 0.5;
+    const fracs = [0.08 + 0.84 * own, 0.5, 0.34, 0.66, 0.2, 0.8, 0.1, 0.9];
+    let first = null;
+    for (const f of fracs) {
+      const busX = gapLo + gap * f;
+      const pts = [exitAt(exY), { x: busX, y: exY }, { x: busX, y: enY }, entryAt(enY)];
+      if (!first) first = pts;
+      if (clear(pts, obs, 6)) return pts;
+    }
+    const outX = right ? B.x + B.w + 44 : B.x - 44;
+    const detour = [exitAt(exY), { x: outX, y: exY }, { x: outX, y: enY }, entryAt(enY)];
+    if (clear(detour, obs, 4)) return detour;
+    if (isNode && clear(straight, obs, 5)) return straight;
+    const below = B.y + B.h + 34;
+    const under = [exitAt(exY), { x: exitAt(exY).x + (right ? 28 : -28), y: exY }, { x: exitAt(exY).x + (right ? 28 : -28), y: below }, { x: bc.x, y: below }, entryAt(enY)];
+    if (clear(under, obs, 4)) return under;
+    return first || straight;
+  };
+})();
+</script>
+<!-- xmind build 2027-01-01T03:06 Cairo -->
 </body>
 
 </html>
