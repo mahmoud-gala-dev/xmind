@@ -4,7 +4,7 @@ import { S, isArabic } from '../state.js';
 import { worldToScreen } from '../geometry.js';
 import { makeText } from '../elements.js';
 import { selectedEls } from '../hit.js';
-import { cellSelRange, tableX, tableY } from '../render/elements.js';
+import { cellSelRange, tableX, tableY, mergeRect } from '../render/elements.js';
 import { syncAttached } from '../render/overlay.js';
 
 function addLabelToLine(line) {
@@ -25,6 +25,8 @@ function tableCellAt(el, x, y) {
   for (let r = 0; r < el.rows; r++) {
     for (let c = 0; c < el.cols; c++) {
       if (x >= xs[c] && x <= xs[c + 1] && y >= ys[r] && y <= ys[r + 1]) {
+        const m = mergeRect(el, r, c);
+        if (m) return { r: m.r, c: m.c, x: xs[m.c], y: ys[m.r], w: xs[m.c2 + 1] - xs[m.c], h: ys[m.r2 + 1] - ys[m.r] };
         return { r, c, x: xs[c], y: ys[r], w: el.colW[c], h: el.rowH[r] };
       }
     }
