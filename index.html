@@ -1260,13 +1260,55 @@ function roughWobblePts(pts, amp, seed) {
     const a = pts[i], b = pts[i + 1];
     const dx = b.x - a.x, dy = b.y - a.y;
     const len = Math.hypot(dx, dy) || 1;
-    const n = Math.max(1, Math.min(9, Math.round(len / 110)));
+    const n = 5; /* عدد ثابت لكل ضلع: الخربشة تفضل بنفس الشكل أثناء السحب والتحجيم وبعد reload */
     if (!i) out.push({ x: a.x, y: a.y });
     for (let j = 1; j <= n; j++) {
       const t = j / n;
       const nx = -dy / len, ny = dx / len;
       const off = j === n ? 0 : rnd() * amp;
       out.push({ x: a.x + dx * t + nx * off, y: a.y + dy * t + ny * off });
+    }
+  }
+  return out;
+}
+/* تمويج ناعم ومستمر على طول المسار (لأسهم الخربشة ونمط التموجات) — مش بيتولد من جديد كل فريم */
+function roughWobbleSmooth(pts, amp, seed, wav, endsOnly) {
+  const out = [];
+  if (!pts || pts.length < 2) return out;
+  const ph = (((seed || 1) * 2654435761) % 1000) / 1000 * Math.PI * 2;
+  const segs = [];
+  let total = 0;
+  for (let i = 0; i < pts.length - 1; i++) {
+    const a = pts[i], b = pts[i + 1];
+    const len = Math.hypot(b.x - a.x, b.y - a.y) || 0.0001;
+    segs.push({ a, b, len, s0: total });
+    total += len;
+  }
+  const verts = [0];
+  for (const sg of segs) verts.push(sg.s0 + sg.len);
+  if (endsOnly) verts.length = 0, verts.push(0, total);
+  const fade = Math.min(24, Math.max(8, total * 0.16));
+  const wl = wav || 1;
+  const wob = (sv) => {
+    const w = Math.sin(2 * Math.PI * sv / (150 * wl) + ph) * 0.68 + Math.sin(2 * Math.PI * sv / (62 * wl) + ph * 2.1) * 0.32;
+    let dmin = Infinity;
+    for (const v of verts) dmin = Math.min(dmin, Math.abs(sv - v));
+    const t = Math.min(1, dmin / fade);
+    return w * amp * (t * t * (3 - 2 * t));
+  };
+  out.push({ x: segs[0].a.x, y: segs[0].a.y });
+  const lastSeg = segs.length - 1;
+  for (let si = 0; si < segs.length; si++) {
+    const sg = segs[si];
+    const n = Math.max(2, Math.ceil(sg.len / 8));
+    const nx = -(sg.b.y - sg.a.y) / sg.len, ny = (sg.b.x - sg.a.x) / sg.len;
+    for (let j = 1; j <= n; j++) {
+      const t = j / n;
+      const sv = sg.s0 + sg.len * t;
+      /* نقط الرأس بتتثبت على المسار الأصلي، والباقي بيتموج (من غير سنّة منشار) */
+      const pin = j === n && (!endsOnly || si === lastSeg);
+      const off = pin ? 0 : wob(sv);
+      out.push({ x: sg.a.x + (sg.b.x - sg.a.x) * t + nx * off, y: sg.a.y + (sg.b.y - sg.a.y) * t + ny * off });
     }
   }
   return out;
@@ -1278,21 +1320,22 @@ function roughOutline(gen, pts, o, seed) {
   const wob = roughWobblePts(loop.map((q) => ({ x: q[0], y: q[1] })), amp, seed);
   return gen.linearPath(wob.map((q) => [q.x, q.y]), o);
 }
-function opsToPath(c, ops) {
+function opsToPath(c, ops, ox, oy) {
+  ox = ox || 0; oy = oy || 0;
   for (const op of ops) {
     const k = op.op || op[0];
     const d = op.data || op.slice(1);
-    if (k === 'move') c.moveTo(d[0], d[1]);
-    else if (k === 'lineTo') c.lineTo(d[0], d[1]);
-    else if (k === 'bcurveTo') c.bezierCurveTo(d[0], d[1], d[2], d[3], d[4], d[5]);
+    if (k === 'move') c.moveTo(d[0] + ox, d[1] + oy);
+    else if (k === 'lineTo') c.lineTo(d[0] + ox, d[1] + oy);
+    else if (k === 'bcurveTo') c.bezierCurveTo(d[0] + ox, d[1] + oy, d[2] + ox, d[3] + oy, d[4] + ox, d[5] + oy);
   }
 }
-function drawDrawable(c, d, o) {
+function drawDrawable(c, d, o, ox, oy) {
   o = o || {};
   if (!d || !d.sets) return;
   for (const set of d.sets) {
     c.beginPath();
-    opsToPath(c, set.ops);
+    opsToPath(c, set.ops, ox, oy);
     if (set.type === 'fillPath') {
       c.fillStyle = set.fill || o.fill || 'transparent';
       c.fill();
@@ -1401,8 +1444,17 @@ function drawBackground() {
 }
 
 /* ---------------------------- element paint ---------------------------- */
+function geomKey(el) {
+  const pts = el.points ? el.points.map((q) => Math.round((q.x - el.x) * 100) / 100 + ':' + Math.round((q.y - el.y) * 100) / 100).join(',') : '';
+  const items = el.items ? el.items.length + ':' + el.items.map((it) => (it.checked ? 1 : 0) + '' + (it.level || 0)).join('') : '';
+  return [el.type, Math.round(el.w * 100) / 100, Math.round(el.h * 100) / 100, el.stroke, el.strokeWidth, el.roughness,
+    el.fill, el.fillStyle, el.opacity, el.seed, el.numbered ? 1 : 0, el.rows, el.cols,
+    (el.colW || []).map((n) => Math.round(n * 10) / 10).join('/'), (el.rowH || []).map((n) => Math.round(n * 10) / 10).join('/'),
+    pts, items].join('|');
+}
 function drawableFor(el) {
-  if (el._cache && el._cache.v === el.v) return el._cache.sets;
+  const _key = geomKey(el);
+  if (el._cache && el._cache.key === _key) return el._cache;
   const gen = rough.generator();
   const o = roughOpts(el);
   const sets = [];
@@ -1425,9 +1477,11 @@ function drawableFor(el) {
     }
     case 'line': case 'arrow': {
       const p = el.points;
-      const amp = Math.min(6, (o.roughness || 0) * 1.7);
-      const wob = roughWobblePts(p, amp, el.seed || 1);
-      if (wob.length > 2) sets.push(gen.linearPath(wob.map((q) => [q.x, q.y]), o));
+      const amp = Math.min(4, (o.roughness || 0) * 1.9);
+      const isWave = !!(el.link && el.link.style === 'wave');
+      const wob = isWave ? p.slice() : roughWobbleSmooth(p, amp, el.seed || 1);
+      /* جسم الخط بيترسم من نقاط التمويج على طول (مفيش عشوائية جديدة كل فريم = مفيش رعشة) */
+      if (wob.length > 1) sets.push({ shape: 'path', sets: [{ type: 'strokePath', stroke: o.stroke, strokeWidth: o.strokeWidth, ops: wob.map((q, i) => ({ op: i ? 'lineTo' : 'move', data: [q.x, q.y] })) }] });
       else for (let i = 0; i < p.length - 1; i++) sets.push(gen.line(p[i].x, p[i].y, p[i + 1].x, p[i + 1].y, o));
       if (el.type === 'arrow') {
         const a = p[p.length - 2], b = p[p.length - 1];
@@ -1467,8 +1521,8 @@ function drawableFor(el) {
       break;
     }
   }
-  el._cache = { v: el.v, sets };
-  return sets;
+  el._cache = { key: _key, ox: el.x, oy: el.y, sets };
+  return el._cache;
 }
 
 function tableX(el) {
@@ -1555,16 +1609,16 @@ function drawElement(el) {
   } else if (el.type === 'image') {
     drawImageEl(el);
   } else if (el.type === 'table') {
-    const sets = drawableFor(el), ro = roughOpts(el);
-    for (const d of sets) drawDrawable(ctx, d, ro);
+    const dz = drawableFor(el), ro = roughOpts(el);
+    for (const d of dz.sets) drawDrawable(ctx, d, ro, el.x - dz.ox, el.y - dz.oy);
     drawTableText(el);
   } else if (el.type === 'checklist') {
-    const sets = drawableFor(el), ro = roughOpts(el);
-    for (const d of sets) drawDrawable(ctx, d, ro);
+    const dz = drawableFor(el), ro = roughOpts(el);
+    for (const d of dz.sets) drawDrawable(ctx, d, ro, el.x - dz.ox, el.y - dz.oy);
     drawChecklistText(el);
   } else {
-    const sets = drawableFor(el), ro = roughOpts(el);
-    for (const d of sets) drawDrawable(ctx, d, ro);
+    const dz = drawableFor(el), ro = roughOpts(el);
+    for (const d of dz.sets) drawDrawable(ctx, d, ro, el.x - dz.ox, el.y - dz.oy);
   }
 
   if (rot) ctx.restore();
@@ -1684,7 +1738,10 @@ function drawSelection() {
   if (sel.length === 1) {
     const el = sel[0];
     if (el.type === 'line' || el.type === 'arrow') {
-      el.points.forEach((p) => {
+      /* المسارات المتموجة بتبقى فيها نقاط كتير — المقابض على الأطراف بس */
+      const pts = el.points || [];
+      const list = pts.length > 8 ? [pts[0], pts[pts.length - 1]] : pts;
+      list.forEach((p) => {
         const s = worldToScreen(p.x, p.y);
         handleDot(s.x, s.y, accent);
       });
@@ -2024,7 +2081,8 @@ canvas.addEventListener('pointermove', (e) => {
       if (!el) return;
       el.x = o.x + dx; el.y = o.y + dy;
       if (o.points) el.points = o.points.map((p) => ({ x: p.x + dx, y: p.y + dy }));
-      bump(el);
+      /* نقل بس: مفيش إعادة توليد للخربشة — الكاش بيترسم بإزاحة المكان */
+      if (el.type === 'checklist' || el.type === 'table' || el.type === 'text') { el._m = null; }
     });
     afterChange(false);
     return;
@@ -2638,6 +2696,11 @@ function selectionPanel(sel) {
   <button class="btn ghost sm" data-act="sketchify" style="margin-top:8px">خشونة افتراضية / Sketch style</button>
   <h3>الشفافية / Opacity</h3>
   <input type="range" min="0.15" max="1" step="0.05" value="${one ? (one.opacity == null ? 1 : one.opacity) : 1}" data-k="opacity">
+  ${one && one.link ? `<h3>شكل السهم / Arrow style</h3>
+  <div class="seg" style="margin-top:6px">
+    <button class="chip ${(one.link.style || 'elbow') === 'elbow' ? 'sel' : ''}" data-act="linkStyle" data-v="elbow">زوايا / Elbow</button>
+    <button class="chip ${one.link.style === 'wave' ? 'sel' : ''}" data-act="linkStyle" data-v="wave">تموجات حرة / Wave</button>
+  </div>` : ''}
   ${isText ? `<h3>لون الكتابة / Text color</h3>${swatchRow(TEXT_COLORS, stroke, 'stroke')}
   <h3>الخط / Font</h3>
   <select data-k="fontFamily">${FONTS.map((f) => `<option value="${f.id}" ${one && one.fontFamily === f.id ? 'selected' : ''}>${f.ar}</option>`).join('')}</select>
@@ -2753,6 +2816,15 @@ function onPanelClick(e) {
       afterChange(true);
       refreshProps();
       toast('رجع ستايل الخربشة / Sketch style restored');
+      return;
+    }
+    if (act === 'linkStyle') {
+      History.push();
+      const st = b.dataset.v;
+      selectedEls().forEach((el) => { if (el.link) { el.link.style = st; el._cache = null; } });
+      afterChange(true);
+      refreshProps();
+      toast(st === 'wave' ? 'شكل السهم: تموجات حرة / Wave' : 'شكل السهم: زوايا / Elbow');
       return;
     }
     if (act === 'front') { History.push(); return bringToFront(); }
@@ -7526,7 +7598,7 @@ function linkEls(a, b, opts) {
   if (!a || !b || a === b) return null;
   const pa = elCenter(a), pb = elCenter(b);
   const ar = makeLine(pa.x, pa.y, pb.x, pb.y, true);
-  ar.link = { a: a.id, b: b.id };
+  ar.link = { a: a.id, b: b.id, style: (opts.style || 'elbow') };
   ar.strokeWidth = opts.strokeWidth || 1.8;
   ar.roughness = opts.roughness || 1.6;
   if (!ar.points) ar.points = [{ x: pa.x, y: pa.y }, { x: pb.x, y: pb.y }];
@@ -7625,7 +7697,11 @@ function preDraw(el) {
     const a = getEl(el.link.a), b = getEl(el.link.b);
     if (a && b) {
       let pts;
-      if (typeof linkPathPoints === 'function' && el.link.route !== 'straight') pts = linkPathPoints(a, b, el);
+      if (el.link.route !== 'straight') {
+        const wave = el.link.style === 'wave' && typeof linkWavePoints === 'function';
+        if (wave) pts = linkWavePoints(a, b, el);
+        else if (typeof linkPathPoints === 'function') pts = linkPathPoints(a, b, el);
+      }
       if (!pts || !pts.length) pts = [edgePoint(a, b), edgePoint(b, a)];
       const oldPts = el.points;
       let moved = !oldPts || oldPts.length !== pts.length;
@@ -7647,7 +7723,7 @@ function preDraw(el) {
     const fill = el.bm.fill || '#ffffff';
     const rgh = el.bm.rough == null ? (el.roughness == null ? 1.7 : el.roughness) : el.bm.rough;
     const bw = el.bm.borderW || 1.8;
-    const key = [x, y, w, h, fill, el.stroke, el.bm.border, bw, rgh, el.seed, el.v].join('|');
+    const key = [w, h, fill, el.stroke, el.bm.border, bw, rgh, el.seed].join('|');
     if (!el._bxc || el._bxc.key !== key) {
       const bo = roughOpts({
         stroke: el.bm.border || el.stroke,
@@ -7658,9 +7734,9 @@ function preDraw(el) {
         fillStyle: 'solid'
       });
       bo.fillWeight = Math.max(1, bw * 0.6);
-      el._bxc = { key: key, opt: bo, sets: [rough.generator().rectangle(x, y, w, h, bo)] };
+      el._bxc = { key: key, ox: x, oy: y, opt: bo, sets: [rough.generator().rectangle(x, y, w, h, bo)] };
     }
-    for (const d of el._bxc.sets) drawDrawable(ctx, d, el._bxc.opt);
+    for (const d of el._bxc.sets) drawDrawable(ctx, d, el._bxc.opt, x - el._bxc.ox, y - el._bxc.oy);
     if (el.bm.accent) {
       ctx.save();
       ctx.fillStyle = el.bm.accent;
@@ -10367,12 +10443,15 @@ function renderSavedTemplates() {
    ========================================================================= */
 (function () {
   var btn = null;
+  /* hidden بتتغلب عليها display:flex المضمّنة، فبنخفي/نظهر بالـdisplay نفسه */
+  function hideBtn(b) { b.hidden = true; b.style.display = 'none'; }
+  function showBtn(b) { b.hidden = false; b.style.display = 'flex'; }
   function ensureBtn() {
     if (btn && document.body.contains(btn)) return btn;
     btn = document.createElement('button');
     btn.id = 'nodeAddBtn';
     btn.type = 'button';
-    btn.hidden = true;
+    hideBtn(btn);
     btn.title = 'عقدة جديدة متصلة / Add connected node';
     btn.setAttribute('aria-label', 'إضافة عقدة متصلة');
     btn.textContent = '+';
@@ -10408,10 +10487,11 @@ function renderSavedTemplates() {
       var el = show ? getEl(sel[0]) : null;
       if (el && S.elements.indexOf(el) < 0) el = null;
       if (el && (el.link || el.type === 'line' || el.type === 'arrow' || el.type === 'image')) show = false;
+      if (el && typeof elVisible === 'function' && !elVisible(el)) show = false;
       if (typeof startOpen === 'function' && startOpen()) show = false;
       if (typeof anyModalOpen === 'function' && anyModalOpen()) show = false;
       if (!el) show = false;
-      if (!show) { b.hidden = true; return; }
+      if (!show) { hideBtn(b); return; }
       var bb = elBounds(el);
       if (el.type === 'text' && el.bm && el.bm.box) {
         var pad = el.bm.pad == null ? 13 : el.bm.pad;
@@ -10424,8 +10504,8 @@ function renderSavedTemplates() {
       if (y > VH - 22) y = VH - 22;
       b.style.left = Math.round(x) + 'px';
       b.style.top = Math.round(y) + 'px';
-      b.hidden = false;
-    } catch (err) { b.hidden = true; }
+      showBtn(b);
+    } catch (err) { hideBtn(b); }
   };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { ensureBtn(); });
   else ensureBtn();
@@ -10942,11 +11022,56 @@ function renderSavedTemplates() {
     const below = B.y + B.h + 34;
     const under = [exitAt(exY), { x: exitAt(exY).x + (right ? 28 : -28), y: exY }, { x: exitAt(exY).x + (right ? 28 : -28), y: below }, { x: bc.x, y: below }, entryAt(enY)];
     if (clear(under, obs, 4)) return under;
+    /* قناة فوق أو تحت كل الصناديق اللي في الطريق */
+    const allR = obs.concat([A, B]);
+    const topY = Math.min.apply(null, allR.map((r) => r.y)) - 30;
+    const botY = Math.max.apply(null, allR.map((r) => r.y + r.h)) + 30;
+    for (const off of [12, 30, 48]) {
+      const exX = right ? A.x + A.w + off : A.x - off;
+      const enX = right ? B.x - off : B.x + B.w + off;
+      for (const chY of [topY, botY]) {
+        const chan = [exitAt(exY), { x: exX, y: exY }, { x: exX, y: chY }, { x: enX, y: chY }, { x: enX, y: enY }, entryAt(enY)];
+        if (clear(chan, obs, 4)) return chan;
+      }
+    }
     return first || straight;
+  };
+
+  /* تقويس الزوايا (Chaikin) — منحنى ناعم جوه نفس ممر الزوايا بدون تجاوز */
+  function chaikin(pts, iters) {
+    let p = (pts || []).slice();
+    for (let it = 0; it < (iters || 3); it++) {
+      if (p.length < 3) break;
+      const q = [p[0]];
+      for (let i = 0; i < p.length - 1; i++) {
+        const a = p[i], b = p[i + 1];
+        q.push({ x: a.x * 0.75 + b.x * 0.25, y: a.y * 0.75 + b.y * 0.25 });
+        q.push({ x: a.x * 0.25 + b.x * 0.75, y: a.y * 0.25 + b.y * 0.75 });
+      }
+      q.push(p[p.length - 1]);
+      p = q;
+    }
+    return p;
+  }
+
+  /* نمط «تموجات حرة»: نفس ممر الزوايا (خالي من الصناديق) لكن منحنى ناعم متموج */
+  window.linkWavePoints = function (a, b, ar) {
+    const base = (typeof window.linkPathPoints === 'function') ? window.linkPathPoints(a, b, ar) : null;
+    if (!base || base.length < 2) return base;
+    const obs = obstacles(a, b);
+    const round = chaikin(base, 3);
+    const rgh = (ar && ar.roughness != null) ? ar.roughness : 1.6;
+    let len = 0;
+    for (let i = 0; i < base.length - 1; i++) len += Math.hypot(base[i + 1].x - base[i].x, base[i + 1].y - base[i].y);
+    const amp = Math.max(2.5, Math.min(6.5, Math.min(rgh * 3.2, len / 52)));
+    const wave = (typeof roughWobbleSmooth === 'function') ? roughWobbleSmooth(round, amp, ((ar && ar.seed) || 1) + 41, 0.62, true) : round;
+    if (clear(wave, obs, 2)) return wave;
+    if (clear(round, obs, 2)) return round;
+    return base;
   };
 })();
 </script>
-<!-- xmind build 2027-01-01T03:06 Cairo -->
+<!-- xmind build 2027-01-01T03:26 Cairo: stable sketch seeds, arrow styles (elbow/wave), + button hide -->
 </body>
 
 </html>
