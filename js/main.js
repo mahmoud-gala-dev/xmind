@@ -64,6 +64,7 @@ import './projects/templates.js';
 import './nodes.js';
 import './editor/lists.js';
 import './arrows.js';
+import './features-batch1.js';
 import './debug.js';
 import './boot.js';
 import './brainstorm/app.js';
