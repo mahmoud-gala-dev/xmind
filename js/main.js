@@ -67,6 +67,7 @@ import './arrows.js';
 import './features-1.js';
 import './features-2.js';
 import './features-3.js';
+import './features-4.js';
 import './debug.js';
 import './boot.js';
 import './brainstorm/app.js';
