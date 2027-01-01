@@ -10,7 +10,7 @@ function geomKey(el) {
   const pts = el.points ? el.points.map((q) => Math.round((q.x - el.x) * 100) / 100 + ':' + Math.round((q.y - el.y) * 100) / 100).join(',') : '';
   const items = el.items ? el.items.length + ':' + el.items.map((it) => (it.checked ? 1 : 0) + '' + (it.level || 0)).join('') : '';
   return [el.type, Math.round(el.w * 100) / 100, Math.round(el.h * 100) / 100, el.stroke, el.strokeWidth, el.roughness,
-    el.fill, el.fillStyle, el.opacity, el.seed, el.numbered ? 1 : 0, el.rows, el.cols,
+    el.fill, el.fillStyle, el.opacity, el.seed, el.dash || '', (el.link && el.link.double) ? 1 : 0, el.numbered ? 1 : 0, el.rows, el.cols,
     (el.colW || []).map((n) => Math.round(n * 10) / 10).join('/'), (el.rowH || []).map((n) => Math.round(n * 10) / 10).join('/'),
     pts, items].join('|');
 }
@@ -53,6 +53,12 @@ function drawableFor(el) {
         const spread = 0.42;
         sets.push(gen.line(b.x, b.y, b.x - len * Math.cos(ang - spread), b.y - len * Math.sin(ang - spread), { ...o, seed: (el.seed || 1) + 7, roughness: Math.min(1, o.roughness) }));
         sets.push(gen.line(b.x, b.y, b.x - len * Math.cos(ang + spread), b.y - len * Math.sin(ang + spread), { ...o, seed: (el.seed || 1) + 13, roughness: Math.min(1, o.roughness) }));
+        if (el.link && el.link.double && p.length > 1) {
+          const s0 = p[0], s1 = p[1];
+          const ang0 = Math.atan2(s1.y - s0.y, s1.x - s0.x);
+          sets.push(gen.line(s0.x, s0.y, s0.x + len * Math.cos(ang0 - spread), s0.y + len * Math.sin(ang0 - spread), { ...o, seed: (el.seed || 1) + 17, roughness: Math.min(1, o.roughness) }));
+          sets.push(gen.line(s0.x, s0.y, s0.x + len * Math.cos(ang0 + spread), s0.y + len * Math.sin(ang0 + spread), { ...o, seed: (el.seed || 1) + 19, roughness: Math.min(1, o.roughness) }));
+        }
       }
       break;
     }
