@@ -1271,7 +1271,7 @@ function roughWobblePts(pts, amp, seed) {
   }
   return out;
 }
-/* تمويج ناعم ومستمر على طول المسار (لأسهم الخربشة ونمط التموجات) — مش بيتولد من جديد كل فريم */
+/* تمويج ناعم ومستمر على طول المسار (لأسهم الخربشة) — مش بيتولد من جديد كل فريم */
 function roughWobbleSmooth(pts, amp, seed, wav, endsOnly) {
   const out = [];
   if (!pts || pts.length < 2) return out;
@@ -2699,7 +2699,7 @@ function selectionPanel(sel) {
   ${one && one.link ? `<h3>شكل السهم / Arrow style</h3>
   <div class="seg" style="margin-top:6px">
     <button class="chip ${(one.link.style || 'elbow') === 'elbow' ? 'sel' : ''}" data-act="linkStyle" data-v="elbow">زوايا / Elbow</button>
-    <button class="chip ${one.link.style === 'wave' ? 'sel' : ''}" data-act="linkStyle" data-v="wave">تموجات حرة / Wave</button>
+    <button class="chip ${one.link.style === 'wave' ? 'sel' : ''}" data-act="linkStyle" data-v="wave">تموجات دائرية / Round</button>
   </div>` : ''}
   ${isText ? `<h3>لون الكتابة / Text color</h3>${swatchRow(TEXT_COLORS, stroke, 'stroke')}
   <h3>الخط / Font</h3>
@@ -2824,7 +2824,7 @@ function onPanelClick(e) {
       selectedEls().forEach((el) => { if (el.link) { el.link.style = st; el._cache = null; } });
       afterChange(true);
       refreshProps();
-      toast(st === 'wave' ? 'شكل السهم: تموجات حرة / Wave' : 'شكل السهم: زوايا / Elbow');
+      toast(st === 'wave' ? 'شكل السهم: تموجات دائرية / Round' : 'شكل السهم: زوايا / Elbow');
       return;
     }
     if (act === 'front') { History.push(); return bringToFront(); }
@@ -10973,7 +10973,8 @@ function renderSavedTemplates() {
     }
     return true;
   }
-  window.linkPathPoints = function (a, b, ar) {
+  window.linkPathPoints = function (a, b, ar, opt) {
+    const noStraight = !!(opt && opt.noStraight);   /* نمط الأقواس: ممنوع الاختصار القطري — ممر زوايا دايماً */
     const A = linkBounds(a), B = linkBounds(b);
     const ac = { x: A.x + A.w / 2, y: A.y + A.h / 2 };
     const bc = { x: B.x + B.w / 2, y: B.y + B.h / 2 };
@@ -11002,7 +11003,7 @@ function renderSavedTemplates() {
     const enY = bc.y;
     const straight = [exitAt(ac.y), entryAt(enY)];
     const isNode = (a.type === 'text' && a.bm && a.bm.box) || (b.type === 'text' && b.bm && b.bm.box);
-    if (!isNode && clear(straight, obs, 7)) return straight;
+    if (!noStraight && !isNode && clear(straight, obs, 7)) return straight;
     const gapLo = right ? A.x + A.w : B.x + B.w;
     const gapHi = right ? B.x : A.x;
     const gap = Math.max(20, gapHi - gapLo);
@@ -11054,24 +11055,144 @@ function renderSavedTemplates() {
     return p;
   }
 
-  /* نمط «تموجات حرة»: نفس ممر الزوايا (خالي من الصناديق) لكن منحنى ناعم متموج */
+  /* نمط «تموجات دائرية»: كل زاوية في ممر الزوايا تتحول لقوس دائري حقيقي بنص قطر ثابت
+     (24px، ويصغر لو الضلع أقصر من إنه يستحمل القوس) — مفيش تمويج عشوائي ولا خربشة */
+  const ARC_R = 24;
+  function roundCornerPath(pts, R) {
+    if (!pts || pts.length < 3) return (pts || []).map((q) => ({ x: q.x, y: q.y }));
+    const out = [{ x: pts[0].x, y: pts[0].y }];
+    for (let i = 1; i < pts.length - 1; i++) {
+      const p = pts[i - 1], c = pts[i], n = pts[i + 1];
+      const d1x = c.x - p.x, d1y = c.y - p.y;
+      const d2x = n.x - c.x, d2y = n.y - c.y;
+      const l1 = Math.hypot(d1x, d1y), l2 = Math.hypot(d2x, d2y);
+      if (l1 < 0.01 || l2 < 0.01) { out.push({ x: c.x, y: c.y }); continue; }
+      const u1 = { x: d1x / l1, y: d1y / l1 }, u2 = { x: d2x / l2, y: d2y / l2 };
+      const cross = u1.x * u2.y - u1.y * u2.x;
+      const dot = Math.max(-1, Math.min(1, u1.x * u2.x + u1.y * u2.y));
+      /* على استقامة (مفيش لف) → نقطة عادية بدون قوس */
+      if (Math.abs(cross) < 1e-4 || dot > 0.99995) { out.push({ x: c.x, y: c.y }); continue; }
+      const turn = Math.acos(dot);                       /* مقدار اللف في الزاوية */
+      const half = turn / 2;
+      /* مسافة نقطة التماس على كل ضلع، مقصوصة على نص الضلع عشان الأقواس ما تتقاطعش */
+      const t = Math.min(R * Math.tan(half), l1 * 0.48, l2 * 0.48);
+      const r = t / Math.tan(half);                      /* نص القطر الفعلي بعد القص */
+      const s = { x: c.x - u1.x * t, y: c.y - u1.y * t };
+      const e = { x: c.x + u2.x * t, y: c.y + u2.y * t };
+      out.push(s);
+      /* مركز القوس: عمودي على اتجاه الدخول من نقطة التماس، ناحية اللف */
+      const sgn = cross > 0 ? 1 : -1;
+      const ctr = { x: s.x - u1.y * sgn * r, y: s.y + u1.x * sgn * r };
+      const a0 = Math.atan2(s.y - ctr.y, s.x - ctr.x);
+      let da = Math.atan2(e.y - ctr.y, e.x - ctr.x) - a0;
+      while (da > Math.PI) da -= Math.PI * 2;
+      while (da <= -Math.PI) da += Math.PI * 2;
+      const steps = Math.max(3, Math.ceil(Math.abs(da) / (Math.PI / 30)));  /* ~6° لكل نقطة = قوس ناعم */
+      for (let k = 1; k <= steps; k++) {
+        const a = a0 + da * (k / steps);
+        out.push({ x: ctr.x + Math.cos(a) * r, y: ctr.y + Math.sin(a) * r });
+      }
+    }
+    out.push({ x: pts[pts.length - 1].x, y: pts[pts.length - 1].y });
+    return out;
+  }
+
+  /* تبسيط المسار: بيشيل الالتفافات الصغيرة (أقل من tol) اللي بتطلع شكلها سنّة */
+  function simplifyPath(pts, tol) {
+    if (!pts || pts.length < 3) return (pts || []).slice();
+    const keep = new Array(pts.length).fill(false);
+    keep[0] = keep[pts.length - 1] = true;
+    const stack = [[0, pts.length - 1]];
+    while (stack.length) {
+      const seg = stack.pop();
+      const i0 = seg[0], i1 = seg[1];
+      const a = pts[i0], b = pts[i1];
+      const dx = b.x - a.x, dy = b.y - a.y;
+      const L = Math.hypot(dx, dy) || 1;
+      let best = -1, bi = -1;
+      for (let i = i0 + 1; i < i1; i++) {
+        const d = Math.abs((pts[i].x - a.x) * dy - (pts[i].y - a.y) * dx) / L;
+        if (d > best) { best = d; bi = i; }
+      }
+      if (best > tol && bi > 0) { keep[bi] = true; stack.push([i0, bi], [bi, i1]); }
+    }
+    return pts.filter((q, i) => keep[i]);
+  }
+
+  /* منحنى S من قوسين دائريين متعاكسين: بيخرج أفقي من نقطة البداية ويدخل أفقي عند النهاية
+     — ده اللي بيخلي السهم المستقيم يبان «موجة دائرية» ناعمة بدل خط مائل جاف */
+  function arcSCurve(s, e) {
+    const dx = e.x - s.x, dy = e.y - s.y;
+    const adx = Math.abs(dx), ady = Math.abs(dy);
+    if (adx < 2) return null;
+    if (ady < 1.2) return [{ x: s.x, y: s.y }, { x: e.x, y: e.y }];
+    const sx = dx >= 0 ? 1 : -1, sy = dy >= 0 ? 1 : -1;
+    /* زاوية كل قوس + نص قطره + طول الضلع المستقيم في النص */
+    let phi, r, Lm;
+    if (ady <= adx) {
+      phi = 2 * Math.atan(ady / adx);            /* منحنى S خالص: قوسين متلاصقين */
+      r = adx / (2 * Math.sin(phi));
+      Lm = 0;
+    } else {
+      phi = Math.PI / 2;                          /* فرق رأسي كبير: قوس ربع دايرة + ضلع رأسي + قوس */
+      r = adx / 2;
+      Lm = ady - adx;
+    }
+    if (!(r > 1) || !(Lm >= 0)) return null;
+    const steps = Math.max(3, Math.ceil(phi / (Math.PI / 30)));
+    const P = (x, y) => ({ x: s.x + sx * x, y: s.y + sy * y });
+    const out = [{ x: s.x, y: s.y }];
+    /* القوس الأول: مركزه (0, r) — من -90° لـ -90°+phi */
+    for (let k = 1; k <= steps; k++) {
+      const a = -Math.PI / 2 + phi * (k / steps);
+      out.push(P(r * Math.cos(a), r + r * Math.sin(a)));
+    }
+    const ex = r * Math.sin(phi), ey = r * (1 - Math.cos(phi));   /* نهاية القوس الأول */
+    if (Lm > 0.5) {
+      out.push(P(ex + Math.cos(phi) * Lm, ey + Math.sin(phi) * Lm));
+    }
+    /* القوس الثاني: مركزه (ex+Lm·cosφ+r·sinφ, ey+Lm·sinφ-r·cosφ) — من 90°+phi لـ 90° */
+    const c2x = ex + Math.cos(phi) * Lm + r * Math.sin(phi);
+    const c2y = ey + Math.sin(phi) * Lm - r * Math.cos(phi);
+    for (let k = 1; k <= steps; k++) {
+      const a = Math.PI / 2 + phi - phi * (k / steps);
+      out.push(P(c2x + r * Math.cos(a), c2y + r * Math.sin(a)));
+    }
+    out[out.length - 1] = { x: e.x, y: e.y };
+    return out;
+  }
+
+  /* يجرّب أقواس بنص قطر متناقص لحد ما المسار يفضل خالي من الصناديق */
+  function arcRoundPath(base, obs) {
+    if (!base || base.length < 3) return null;
+    for (const R of [ARC_R, ARC_R * 0.62, ARC_R * 0.36]) {
+      const arc = roundCornerPath(base, R);
+      if (clear(arc, obs, 2.5)) return arc;
+    }
+    return clear(base, obs, 2.5) ? base : null;
+  }
+
+  /* نمط «تموجات دائرية»: أقواس دائرية ناعمة على نفس ممر الزوايا — بدون أي تعرّج عشوائي */
   window.linkWavePoints = function (a, b, ar) {
-    const base = (typeof window.linkPathPoints === 'function') ? window.linkPathPoints(a, b, ar) : null;
-    if (!base || base.length < 2) return base;
+    if (typeof window.linkPathPoints !== 'function') return null;
     const obs = obstacles(a, b);
-    const round = chaikin(base, 3);
-    const rgh = (ar && ar.roughness != null) ? ar.roughness : 1.6;
-    let len = 0;
-    for (let i = 0; i < base.length - 1; i++) len += Math.hypot(base[i + 1].x - base[i].x, base[i + 1].y - base[i].y);
-    const amp = Math.max(2.5, Math.min(6.5, Math.min(rgh * 3.2, len / 52)));
-    const wave = (typeof roughWobbleSmooth === 'function') ? roughWobbleSmooth(round, amp, ((ar && ar.seed) || 1) + 41, 0.62, true) : round;
-    if (clear(wave, obs, 2)) return wave;
-    if (clear(round, obs, 2)) return round;
-    return base;
+    const base = simplifyPath(window.linkPathPoints(a, b, ar), 7);
+    if (!base || base.length < 2) return base;
+    if (base.length === 2) {
+      const sCurve = arcSCurve(base[0], base[1]);
+      if (sCurve && clear(sCurve, obs, 2.5)) return sCurve;
+      const alt = simplifyPath(window.linkPathPoints(a, b, ar, { noStraight: true }), 7);
+      if (alt && alt.length > 2) {
+        const altArc = arcRoundPath(alt, obs);
+        if (altArc) return altArc;
+      }
+      return base;
+    }
+    return arcRoundPath(base, obs) || base;
   };
 })();
 </script>
-<!-- xmind build 2027-01-01T03:26 Cairo: stable sketch seeds, arrow styles (elbow/wave), + button hide -->
+<!-- xmind build 2027-01-01T04:10 Cairo: circular-arc wave arrows (rounded corners, no jitter) -->
 </body>
 
 </html>
