@@ -1,0 +1,11 @@
+/* print.css — الطباعة */
+@media print{
+  body.printing #board,body.printing .hud,body.printing #bmHost,body.printing #editorHost{display:none!important}
+  body.printing #printHost{display:block!important; background:#fff}
+  body.printing #printHost img{width:100%; height:auto}
+  body.printing #printHost h1{font-family:Cairo,sans-serif; font-size:16pt; margin:0 0 8pt}
+  @page{margin:10mm}
+}
+
+.shape-grid .sg-head{grid-column:1/-1; font-size:11.5px; font-weight:700; color:var(--ink-soft); padding:6px 2px 0; border-top:1px solid var(--line); margin-top:2px}
+.shape-grid .sg-head:first-child{border-top:0; margin-top:0}
