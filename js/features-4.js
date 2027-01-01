@@ -192,12 +192,12 @@ function projects() {
   const raw = loadJSON(PROJECTS_KEY, null);
   let list = [];
   if (Array.isArray(raw)) list = raw;
-  else if (raw) list = raw.list || raw.projects || [];
+  else if (raw) list = raw.items || raw.list || raw.projects || [];
   if (!list.length) list = [{ id: 'current', name: 'اللوحة الحالية', active: true, elements: S.elements }];
   return list.map((p) => {
     if (p && p.elements) return p;
     const board = p && (p.board || p.snapshot);
-    return Object.assign({}, p, { elements: board && board.elements ? board.elements : [] });
+    return Object.assign({}, p, { elements: (p && p.elements) || (board && board.elements) || [] });
   });
 }
 
