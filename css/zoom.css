@@ -1,0 +1,25 @@
+/* zoom.css — التكبير والتلميح والتنبيه */
+/* ---------- zoom / hint ---------- */
+.zoombar{
+  direction:ltr;
+  position:absolute; bottom:16px; inset-inline-start:16px; display:flex; align-items:center; gap:2px;
+  background:var(--card); border:1px solid var(--line); border-radius:13px; padding:4px; box-shadow:var(--shadow-sm);
+}
+.zoom-val{
+  border:0; background:transparent; font-family:var(--ui); font-size:12px; font-weight:700; color:var(--ink-soft);
+  cursor:pointer; min-width:48px; padding:0 4px;
+}
+.hint{
+  position:absolute; bottom:18px; inset-inline:0; margin:0 auto; width:max-content; max-width:86vw;
+  background:rgba(255,255,255,.86); border:1px solid var(--line); color:var(--ink-soft); font-size:11.5px;
+  padding:6px 12px; border-radius:999px; box-shadow:var(--shadow-sm); backdrop-filter:blur(6px);
+  transition:opacity .4s;
+}
+.hint.hide{opacity:0}
+.toast{
+  position:absolute; bottom:64px; inset-inline:0; margin:0 auto; width:max-content; max-width:80vw;
+  background:rgba(31,36,48,.94); color:#fff; font-size:12.5px; padding:9px 16px; border-radius:999px;
+  opacity:0; transform:translateY(6px); transition:opacity .25s, transform .25s; pointer-events:none;
+}
+.toast.show{opacity:1; transform:translateY(0)}
+

@@ -1,0 +1,40 @@
+/* topbar.css — الشريط العلوي وأزرار الأدوات */
+/* ---------- top bar ---------- */
+.topbar{
+  direction:ltr;
+  position:absolute; top:14px; inset-inline:14px; display:flex; align-items:center; gap:10px;
+  justify-content:space-between;
+}
+.brand{
+  display:flex; align-items:center; gap:8px; background:var(--card); border:1px solid var(--line);
+  border-radius:14px; padding:8px 12px; box-shadow:var(--shadow-sm); font-weight:700; letter-spacing:.2px;
+}
+.brand-mark{display:grid; place-items:center; width:26px; height:26px; border-radius:8px; background:var(--ink); color:#fff; font-size:15px}
+.brand-name{font-size:15px}
+.brand{cursor:pointer}
+.brand:hover{border-color:var(--line-strong)}
+.tools{
+  display:flex; align-items:center; gap:2px; background:var(--card); border:1px solid var(--line);
+  border-radius:16px; padding:6px; box-shadow:var(--shadow); overflow-x:auto; max-width:min(760px, 60vw);
+  scrollbar-width:none;
+}
+.tools::-webkit-scrollbar{display:none}
+.tool-btn{
+  width:40px; height:40px; flex:0 0 auto; display:grid; place-items:center; border:0; border-radius:11px;
+  background:transparent; color:var(--ink-soft); cursor:pointer; transition:background .13s, color .13s;
+}
+.tool-btn svg{width:20px; height:20px}
+.tool-btn:hover{background:#f4f2ec; color:var(--ink)}
+.tool-btn.active{background:var(--ink); color:#fff}
+.tool-btn.active:hover{background:var(--ink)}
+.tool-sep{width:1px; height:24px; background:var(--line); margin:0 4px; flex:0 0 auto}
+.top-actions{display:flex; gap:6px; background:var(--card); border:1px solid var(--line); border-radius:14px; padding:5px; box-shadow:var(--shadow-sm)}
+.icon-btn{
+  width:34px; height:34px; display:grid; place-items:center; border:0; border-radius:10px; background:transparent;
+  color:var(--ink-soft); cursor:pointer; transition:background .13s, color .13s;
+}
+.icon-btn svg{width:18px; height:18px}
+.icon-btn:hover{background:#f4f2ec; color:var(--ink)}
+.icon-btn:disabled{opacity:.32; cursor:default; background:transparent}
+.icon-btn.sm{width:30px; height:30px; font-size:17px; font-weight:700}
+

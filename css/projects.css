@@ -1,0 +1,26 @@
+/* projects.css — المشاريع */
+/* ---------- projects ---------- */
+.proj-btn{
+  display:flex; align-items:center; gap:6px; background:var(--card); border:1px solid var(--line);
+  border-radius:13px; padding:7px 11px; box-shadow:var(--shadow-sm); font-family:var(--ui); font-size:12.5px;
+  font-weight:600; color:var(--ink); cursor:pointer; max-width:210px;
+}
+.proj-btn:hover{border-color:var(--line-strong)}
+.proj-btn span:last-child{overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:160px}
+.proj-dot{color:var(--ink-soft); font-size:13px}
+.proj-list{display:flex; flex-direction:column; gap:8px; max-height:46vh; overflow:auto; padding:2px}
+.proj-row{
+  display:grid; grid-template-columns:22px 1fr auto; grid-template-areas:"ico name meta" "acts acts acts";
+  gap:6px 10px; align-items:center; border:1px solid var(--line); border-radius:13px; padding:10px; background:#fff;
+}
+.proj-row.active{border-color:var(--accent); box-shadow:0 0 0 2px rgba(47,111,235,.14); background:#fbfdff}
+.proj-ico{grid-area:ico; color:var(--ink-soft)}
+.proj-name{
+  grid-area:name; font-family:var(--ui); font-size:13.5px; font-weight:700; color:var(--ink);
+  border:1px solid transparent; border-radius:8px; padding:5px 7px; background:transparent; width:100%;
+}
+.proj-name:hover{border-color:var(--line-strong); background:#fff}
+.proj-name:focus{outline:none; border-color:var(--accent); background:#fff}
+.proj-meta{grid-area:meta; font-size:11px; color:var(--ink-soft); white-space:nowrap}
+.proj-acts{grid-area:acts; display:flex; gap:6px; flex-wrap:wrap}
+
