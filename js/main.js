@@ -73,6 +73,7 @@ import './features-6.js';
 import './features-7.js';
 import './features-8.js';
 import './idb-images.js';
+import './rich-text.js';
 import './debug.js';
 import './boot.js';
 import './brainstorm/app.js';
