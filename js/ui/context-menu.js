@@ -49,6 +49,12 @@ import { exportPNG } from '../export/png.js';
     return '<button type="button" class="cshape" data-act="' + act + '" data-val="' + val + '">' +
       '<span class="ic">' + ic(icon) + '</span><span class="lb">' + label + '</span></button>';
   }
+  function toolItem(id, icon, label, kb) {
+    var active = S.tool === id;
+    return '<button type="button" class="citem ctool' + (active ? ' active' : '') + '" role="menuitemradio" aria-checked="' + active + '" aria-keyshortcuts="' + kb + '" data-act="tool" data-val="' + id + '">' +
+      '<span class="ic">' + ic(icon) + '</span><span class="lb">' + label + '</span>' +
+      '<span class="kb">' + (active ? '✓ ' : '') + kb + '</span></button>';
+  }
   function swatches(act, colors, cur) {
     return '<div class="csw">' + colors.map(function (c) {
       var none = (c === 'transparent');
@@ -73,6 +79,9 @@ import { exportPNG } from '../export/png.js';
     ];
     return '<div class="chead">اللوحة<span>Board</span></div>' +
       item('paste', 'clipboard-list', 'لصق', 'Ctrl+V', { disabled: !clip }) +
+      sep() + sec('الأدوات / Tools') +
+      toolItem('select', 'pointer', 'تحديد / Select', 'V') +
+      toolItem('hand', 'hand', 'تحريك اللوحة / Pan', 'H') +
       sep() + sec('إضافة / Add') +
       '<div class="cgrid three">' + shapes.map(function (s) { return shapeBtn('insert', s[0], s[1], s[2]); }).join('') + '</div>' +
       sep() +
@@ -398,6 +407,7 @@ import { exportPNG } from '../export/png.js';
 
   function run(act, val) {
     switch (act) {
+      case 'tool': setTool(val); break;
       case 'edit': doEdit(); break;
       case 'cut': copySel(true); break;
       case 'copy': copySel(false); break;
